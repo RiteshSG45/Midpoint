@@ -44,7 +44,8 @@ const STARTER_PROMPTS: {
 ];
 
 function formatModelLabel(model?: string): string {
-  return model || "Midpoint AI";
+  if (!model || model === "Midpoint AI") return "Local Engine";
+  return model.replace(/^Midpoint AI\s*·\s*/, "");
 }
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
@@ -525,13 +526,14 @@ export function AiChat({
       >
         <div className="bubble ai-welcome">
           <label>
-            Midpoint AI <small className="gemini-tag">Hint-First Coach</small>
+            Midpoint AI <small className="gemini-tag">Gemini · Hint-First Coach</small>
           </label>
           <p>
-            Submit any <strong>Problem Statement</strong> on the left. Instead
-            of dumping the full answer, I will guide you with{" "}
-            <strong>targeted hints</strong>, clarify constraints, and inspect
-            your own attempt or code so you solve it yourself.
+            Submit any <strong>Problem Statement</strong> on the left. Powered by{" "}
+            <strong>Midpoint AI with Gemini</strong>, I give{" "}
+            <strong>personalized hints</strong> (never full solutions), clarify
+            constraints, and inspect your own draft or pointers so you solve it
+            yourself.
           </p>
         </div>
 

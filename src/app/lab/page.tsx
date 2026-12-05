@@ -70,6 +70,7 @@ export default function LabPage() {
     analyzeProblemStatement(PROBLEM_LIBRARY[0].statement, "python"),
   );
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzedModel, setAnalyzedModel] = useState<string>("Midpoint AI");
   const [analyzeErr, setAnalyzeErr] = useState("");
   const [hintsUnlocked, setHintsUnlocked] = useState(1);
   const [attemptText, setAttemptText] = useState("");
@@ -164,6 +165,7 @@ export default function LabPage() {
     setProblemStatement(item.statement);
     setPreferredLang(item.language);
     setAnalysis(analyzeProblemStatement(item.statement, item.language));
+    setAnalyzedModel("Midpoint AI");
     setHintsUnlocked(1);
     setAnalyzeErr("");
     setAttemptText("");
@@ -203,6 +205,7 @@ export default function LabPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unable to analyze problem.");
       setAnalysis(data.analysis);
+      setAnalyzedModel(data.model || "Midpoint AI · Gemini");
       setHintsUnlocked(1);
     } catch (e) {
       setAnalyzeErr(
@@ -550,7 +553,7 @@ export default function LabPage() {
                       <div>
                         <div className="eyebrow">
                           {tutorTab === "ai"
-                            ? "Midpoint Hint Engine"
+                            ? "Midpoint AI · Gemini"
                             : "3-Turn Evaluation"}
                         </div>
                         <h2>
@@ -921,14 +924,21 @@ export default function LabPage() {
                       }
                       onClick={() => analyzeProblem()}
                     >
-                      {analyzing ? "Analyzing…" : "Analyze for Hints ✦"}
+                      {analyzing
+                        ? "Generating Gemini Hints…"
+                        : "Analyze with Gemini Hints ✦"}
                     </button>
+                    {showAnalyzedDeck && (
+                      <span className="analyzed-badge">
+                        Engine: <b>{analyzedModel}</b>
+                      </span>
+                    )}
                     <button
                       type="button"
                       className="ai-clear"
                       onClick={openBinarySearchStudio}
                     >
-                      ← Back to Binary Search Studio
+                      ← Binary Search
                     </button>
                   </div>
 
@@ -1053,7 +1063,7 @@ export default function LabPage() {
                     <div className="analysis-placeholder">
                       Paste any problem statement above, choose a language focus
                       (Python, Java, C / C++, or Auto), and click{" "}
-                      <strong>Analyze for Hints ✦</strong>.
+                      <strong>Analyze with Gemini Hints ✦</strong>.
                     </div>
                   )}
 
@@ -1082,11 +1092,13 @@ export default function LabPage() {
                         <Mark small />
                       </div>
                       <div>
-                        <div className="eyebrow">Midpoint Hint Engine</div>
+                        <div className="eyebrow">
+                          Midpoint AI · Gemini Hint Engine
+                        </div>
                         <h2>AI Hint Coach</h2>
                       </div>
                     </div>
-                    <span className="hints-only-pill">Hints Only</span>
+                    <span className="hints-only-pill">Gemini · Hints Only</span>
                   </div>
                   <AiChat
                     problemStatement={problemStatement}

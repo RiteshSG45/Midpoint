@@ -4,6 +4,7 @@ import {
   analyzeRequestSchema,
   analysisSchema,
 } from "../../../lib/analyzer";
+import { enhanceAnalysisWithGemini } from "../../../lib/geminiHints";
 
 export async function POST(req: Request) {
   let body: z.infer<typeof analyzeRequestSchema>;
@@ -26,12 +27,19 @@ export async function POST(req: Request) {
     );
   }
 
-  const analysis = analysisSchema.parse(
+  const baseAnalysis = analysisSchema.parse(
     analyzeProblemStatement(body.problemStatement, body.language),
   );
 
+  const { analysis, model } = await enhanceAnalysisWithGemini(
+    body.problemStatement,
+    body.language,
+    baseAnalysis,
+    req.signal,
+  );
+
   return Response.json(
-    { analysis, model: "Midpoint AI" },
+    { analysis: analysisSchema.parse(analysis), model },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -119,8 +119,8 @@ export default function HomePage() {
             <p className="home-lead hero-stagger hero-s3">
               Built around an interactive Binary Search studio — with a
               dedicated multi-language sidebar for Python, Java, C / C++, and
-              custom problem statements powered by our own Hint-First AI
-              Analyzer.
+              custom problem statements powered directly by{" "}
+              <strong>Midpoint AI with Gemini</strong> for personalized hints.
             </p>
             <div className="hero-actions hero-stagger hero-s4">
               <Link href="/lab" className="btn-hero-primary">
@@ -144,7 +144,7 @@ export default function HomePage() {
                 <span>Multi-language tracks</span>
               </div>
               <div>
-                <b>In-House AI</b>
+                <b>Midpoint × Gemini</b>
                 <span>100% hints, zero spoilers</span>
               </div>
             </div>
