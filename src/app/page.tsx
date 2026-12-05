@@ -89,19 +89,34 @@ const COMPARISON_ROWS = [
 export default function HomePage() {
   return (
     <>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <nav className="skip-links" aria-label="Skip links">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <a href="#tracks" className="skip-link">
+          Skip to studio tracks
+        </a>
+        <a href="#how-it-works" className="skip-link">
+          Skip to how it works
+        </a>
+        <a href="#why-midpoint" className="skip-link">
+          Skip to why Midpoint
+        </a>
+      </nav>
       <header>
         <div className="header-inner">
-          <Link href="/" className="brand">
+          <Link href="/" className="brand" aria-current="page">
             <Mark />
             Midpoint
           </Link>
-          <nav className="workspace-nav" aria-label="Primary">
+          <nav className="workspace-nav" aria-label="Primary navigation">
             <a href="#tracks">Tracks</a>
             <a href="#how-it-works">How it works</a>
             <a href="#why-midpoint">Why Midpoint</a>
+            <Link href="/lab?track=python">Python</Link>
+            <Link href="/lab?track=java">Java</Link>
+            <Link href="/lab?track=cpp">C / C++</Link>
+            <Link href="/lab?track=custom">Custom AI</Link>
           </nav>
           <Link href="/lab" className="nav-cta">
             Open Studio <span aria-hidden="true">→</span>
@@ -110,13 +125,13 @@ export default function HomePage() {
       </header>
 
       <main id="main-content" tabIndex={-1} className="home-main">
-        <section className="home-hero" aria-label="Introduction">
+        <section className="home-hero" aria-labelledby="hero-heading">
           <div className="home-hero-copy">
             <div className="eyebrow hero-stagger hero-s1">
               <span className="dot" /> Binary Search Core · Multi-Language AI
               Hints
             </div>
-            <h1 className="hero-stagger hero-s2">
+            <h1 id="hero-heading" className="hero-stagger hero-s2">
               Master Binary Search <em>&amp; solve any problem by hints.</em>
             </h1>
             <p className="home-lead hero-stagger hero-s3">
@@ -271,7 +286,7 @@ export default function HomePage() {
         </section>
 
         <ScrollReveal delayMs={60}>
-          <section className="home-cta-banner" aria-label="Enter studio">
+          <section className="home-cta-banner" aria-labelledby="cta-heading">
             <svg
               className="cta-orbit-art"
               viewBox="0 0 200 200"
@@ -301,7 +316,7 @@ export default function HomePage() {
               <div className="eyebrow">
                 <span className="dot" /> Ready to practice
               </div>
-              <h2>
+              <h2 id="cta-heading">
                 Trace <em>Binary Search</em> or analyze any Python, Java, or C++
                 problem.
               </h2>
@@ -312,15 +327,21 @@ export default function HomePage() {
           </section>
         </ScrollReveal>
 
-        <footer>
+        <footer aria-label="Site footer">
           <span>
             <Mark small /> Midpoint
           </span>
-          <div className="footer-links">
+          <nav className="footer-links" aria-label="Footer navigation">
             <a href="#tracks">Tracks</a>
             <a href="#how-it-works">How it works</a>
-            <Link href="/lab">Studio</Link>
-          </div>
+            <a href="#why-midpoint">Why Midpoint</a>
+            <Link href="/lab">Binary Search Studio</Link>
+            <Link href="/lab?track=python">Python</Link>
+            <Link href="/lab?track=java">Java</Link>
+            <Link href="/lab?track=cpp">C / C++</Link>
+            <Link href="/lab?track=custom">Custom Analyzer</Link>
+            <a href="#main-content">Back to top ↑</a>
+          </nav>
           <small>Hints that teach — never full spoilers.</small>
         </footer>
       </main>

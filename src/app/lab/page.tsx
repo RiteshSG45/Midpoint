@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { trace } from "../../lib/card";
 import {
   analyzeProblemStatement,
@@ -61,6 +61,11 @@ export default function LabPage() {
   const [selectedLibraryId, setSelectedLibraryId] = useState<string>("custom");
   const [trackFilter, setTrackFilter] = useState<"all" | TrackId>("all");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [kbdHelpOpen, setKbdHelpOpen] = useState(false);
+  const [srAnnouncement, setSrAnnouncement] = useState("");
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const kbdButtonRef = useRef<HTMLButtonElement>(null);
+  const kbdCloseRef = useRef<HTMLButtonElement>(null);
 
   // Problem Analyzer state (for Python / Java / C++ / Custom statements)
   const [problemStatement, setProblemStatement] = useState(
@@ -161,12 +166,13 @@ export default function LabPage() {
     if (done) assessment.current?.focus();
   }, [done]);
 
-  function openBinarySearchStudio() {
+  const openBinarySearchStudio = useCallback(() => {
     setActiveView("binary-search");
     setSidebarOpen(false);
-  }
+    setSrAnnouncement("Switched to Binary Search Studio.");
+  }, []);
 
-  function openLibraryProblem(item: LibraryProblem) {
+  const openLibraryProblem = useCallback((item: LibraryProblem) => {
     setActiveView("analyzer");
     setSelectedLibraryId(item.id);
     setProblemStatement(item.statement);
@@ -177,9 +183,19 @@ export default function LabPage() {
     setAnalyzeErr("");
     setAttemptText("");
     setSidebarOpen(false);
-  }
+    setSrAnnouncement(`Opened ${item.label} in ${item.language}.`);
+  }, []);
 
-  function openCustomAnalyzer() {
+  const openTrackFirstProblem = useCallback(
+    (track: TrackId) => {
+      setTrackFilter(track);
+      const first = PROBLEM_LIBRARY.find((item) => item.track === track);
+      if (first) openLibraryProblem(first);
+    },
+    [openLibraryProblem],
+  );
+
+  const openCustomAnalyzer = useCallback(() => {
     setActiveView("analyzer");
     setSelectedLibraryId("custom");
     setProblemStatement("");
@@ -188,7 +204,66 @@ export default function LabPage() {
     setAnalyzeErr("");
     setAttemptText("");
     setSidebarOpen(false);
-  }
+    setSrAnnouncement("Opened Custom Problem Analyzer.");
+  }, []);
+
+  useEffect(() => {
+    if (kbdHelpOpen) {
+      kbdCloseRef.current?.focus();
+    }
+  }, [kbdHelpOpen]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (kbdHelpOpen) {
+          setKbdHelpOpen(false);
+          requestAnimationFrame(() => kbdButtonRef.current?.focus());
+          return;
+        }
+        if (sidebarOpen) {
+          setSidebarOpen(false);
+          requestAnimationFrame(() => mobileToggleRef.current?.focus());
+          return;
+        }
+      }
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target &&
+        (target.tagName === "TEXTAREA" ||
+          target.tagName === "INPUT" ||
+          target.isContentEditable);
+      if (inEditable || e.metaKey || e.ctrlKey) return;
+
+      if (e.altKey && e.key === "1") {
+        e.preventDefault();
+        openBinarySearchStudio();
+      } else if (e.altKey && e.key === "2") {
+        e.preventDefault();
+        openTrackFirstProblem("python");
+      } else if (e.altKey && e.key === "3") {
+        e.preventDefault();
+        openTrackFirstProblem("java");
+      } else if (e.altKey && e.key === "4") {
+        e.preventDefault();
+        openTrackFirstProblem("cpp");
+      } else if (e.altKey && e.key === "5") {
+        e.preventDefault();
+        openCustomAnalyzer();
+      } else if (e.altKey && (e.key === "/" || e.key === "?")) {
+        e.preventDefault();
+        setKbdHelpOpen((o) => !o);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    kbdHelpOpen,
+    sidebarOpen,
+    openBinarySearchStudio,
+    openTrackFirstProblem,
+    openCustomAnalyzer,
+  ]);
 
   async function analyzeProblem(statementOverride?: string) {
     const text = (statementOverride ?? problemStatement).trim();
@@ -315,6 +390,11 @@ export default function LabPage() {
     [sketch, book, turns, hints, done, codeDraft],
   );
 
+  const activeSidebarItem = useMemo(
+    () => PROBLEM_LIBRARY.find((item) => item.id === selectedLibraryId) ?? null,
+    [selectedLibraryId],
+  );
+
   const showAnalyzedDeck =
     activeView === "analyzer" &&
     (selectedLibraryId !== "custom" ||
@@ -322,19 +402,42 @@ export default function LabPage() {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <div role="status" aria-live="polite" className="sr-only">
+        {srAnnouncement}
+      </div>
+      <nav className="skip-links" aria-label="Skip links">
+        <a href="#main-content" className="skip-link">
+          Skip to workspace showcase
+        </a>
+        <a href="#tracks-sidebar" className="skip-link">
+          Skip to problem tracks sidebar
+        </a>
+        <a
+          href={activeView === "binary-search" ? "#practice" : "#analyzer"}
+          className="skip-link"
+        >
+          Skip to{" "}
+          {activeView === "binary-search"
+            ? "Range Sketch"
+            : "Problem Statement"}
+        </a>
+        <a href="#tutor" className="skip-link">
+          Skip to AI Hint Coach
+        </a>
+      </nav>
       <header>
         <div className="header-inner">
           <Link href="/" className="brand">
             <Mark />
             Midpoint
           </Link>
-          <nav className="workspace-nav" aria-label="Workspace">
-            <Link href="/">Overview</Link>
+          <nav className="workspace-nav" aria-label="Workspace navigation">
+            <Link href="/">Home</Link>
             <button
               type="button"
+              aria-current={
+                activeView === "binary-search" ? "page" : undefined
+              }
               className={activeView === "binary-search" ? "is-active-nav" : ""}
               onClick={openBinarySearchStudio}
             >
@@ -342,19 +445,86 @@ export default function LabPage() {
             </button>
             <button
               type="button"
-              className={activeView === "analyzer" ? "is-active-nav" : ""}
-              onClick={() => setActiveView("analyzer")}
+              aria-pressed={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "python"
+              }
+              className={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "python"
+                  ? "is-active-nav"
+                  : ""
+              }
+              onClick={() => openTrackFirstProblem("python")}
             >
-              Other Problems
+              Python
+            </button>
+            <button
+              type="button"
+              aria-pressed={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "java"
+              }
+              className={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "java"
+                  ? "is-active-nav"
+                  : ""
+              }
+              onClick={() => openTrackFirstProblem("java")}
+            >
+              Java
+            </button>
+            <button
+              type="button"
+              aria-pressed={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "cpp"
+              }
+              className={
+                activeView === "analyzer" &&
+                activeSidebarItem?.track === "cpp"
+                  ? "is-active-nav"
+                  : ""
+              }
+              onClick={() => openTrackFirstProblem("cpp")}
+            >
+              C / C++
+            </button>
+            <button
+              type="button"
+              aria-pressed={
+                activeView === "analyzer" && selectedLibraryId === "custom"
+              }
+              className={
+                activeView === "analyzer" && selectedLibraryId === "custom"
+                  ? "is-active-nav"
+                  : ""
+              }
+              onClick={openCustomAnalyzer}
+            >
+              Custom
             </button>
           </nav>
           <button
+            ref={mobileToggleRef}
             type="button"
             className="sidebar-mobile-toggle"
             aria-expanded={sidebarOpen}
+            aria-controls="tracks-sidebar"
             onClick={() => setSidebarOpen((v) => !v)}
           >
             {sidebarOpen ? "Close" : "Tracks"}
+          </button>
+          <button
+            ref={kbdButtonRef}
+            type="button"
+            className="nav-kbd-btn"
+            aria-label="Keyboard and navigation shortcuts"
+            title="Keyboard shortcuts (Alt + /)"
+            onClick={() => setKbdHelpOpen(true)}
+          >
+            Shortcuts
           </button>
           <button
             type="button"
@@ -373,6 +543,7 @@ export default function LabPage() {
       <main id="main-content" tabIndex={-1} className="studio-shell">
         {/* LEFT SIDEBAR */}
         <aside
+          id="tracks-sidebar"
           className={"studio-sidebar " + (sidebarOpen ? "is-open" : "")}
           aria-label="Problem tracks and Binary Search studio"
         >
@@ -380,6 +551,7 @@ export default function LabPage() {
             <span className="sidebar-kicker">PRIMARY FOCUS</span>
             <button
               type="button"
+              aria-current={activeView === "binary-search" ? "true" : undefined}
               className={
                 "sidebar-hero-item " +
                 (activeView === "binary-search" ? "is-active" : "")
@@ -440,6 +612,7 @@ export default function LabPage() {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={isSelected ? "true" : undefined}
                     className={
                       "sidebar-item " + (isSelected ? "is-active" : "")
                     }
@@ -464,6 +637,54 @@ export default function LabPage() {
           }
           aria-label="Active workspace showcase"
         >
+          <nav
+            className="studio-breadcrumbs"
+            aria-label="Breadcrumb and quick section jump"
+          >
+            <ol className="breadcrumb-list">
+              <li>
+                <Link href="/">Home</Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li>
+                <button
+                  type="button"
+                  onClick={openBinarySearchStudio}
+                  className="breadcrumb-link"
+                >
+                  Studio
+                </button>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="location">
+                {activeView === "binary-search"
+                  ? "Binary Search Studio"
+                  : activeSidebarItem
+                    ? activeSidebarItem.label
+                    : "Custom Problem Analyzer"}
+              </li>
+            </ol>
+            <div className="quick-jump-pills" role="group" aria-label="Jump to section">
+              {activeView === "binary-search" ? (
+                <>
+                  <a href="#practice">Range Sketch</a>
+                  <a href="#tutor">AI Hint Coach</a>
+                  <a href="#tracks-sidebar">All Tracks</a>
+                </>
+              ) : (
+                <>
+                  <a href="#analyzer">Problem Input</a>
+                  <a href="#tutor">AI Hint Coach</a>
+                  <button
+                    type="button"
+                    onClick={openBinarySearchStudio}
+                  >
+                    Binary Search
+                  </button>
+                </>
+              )}
+            </div>
+          </nav>
           {activeView === "binary-search" ? (
             <>
               <section className="lab-bar lab-bar-showcase">
@@ -1181,6 +1402,75 @@ export default function LabPage() {
           )}
         </section>
       </main>
+
+      {kbdHelpOpen && (
+        <div
+          className="kbd-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setKbdHelpOpen(false);
+              requestAnimationFrame(() => kbdButtonRef.current?.focus());
+            }
+          }}
+        >
+          <div
+            className="kbd-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kbd-dialog-title"
+          >
+            <div className="kbd-dialog-head">
+              <h2 id="kbd-dialog-title">Keyboard &amp; Navigation Shortcuts</h2>
+              <button
+                ref={kbdCloseRef}
+                type="button"
+                className="ai-clear"
+                onClick={() => {
+                  setKbdHelpOpen(false);
+                  requestAnimationFrame(() => kbdButtonRef.current?.focus());
+                }}
+              >
+                Close (Esc)
+              </button>
+            </div>
+            <ul className="kbd-list">
+              <li>
+                <span>Open Binary Search Studio</span>
+                <kbd>Alt + 1</kbd>
+              </li>
+              <li>
+                <span>Jump to Python Track</span>
+                <kbd>Alt + 2</kbd>
+              </li>
+              <li>
+                <span>Jump to Java Track</span>
+                <kbd>Alt + 3</kbd>
+              </li>
+              <li>
+                <span>Jump to C / C++ Track</span>
+                <kbd>Alt + 4</kbd>
+              </li>
+              <li>
+                <span>Open Custom Problem Analyzer</span>
+                <kbd>Alt + 5</kbd>
+              </li>
+              <li>
+                <span>Switch Tabs inside Studio</span>
+                <kbd>ArrowLeft / ArrowRight</kbd>
+              </li>
+              <li>
+                <span>Jump via Skip Links</span>
+                <kbd>Tab</kbd>
+              </li>
+              <li>
+                <span>Toggle Shortcuts Dialog</span>
+                <kbd>Alt + /</kbd>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
     </>
   );
 }
