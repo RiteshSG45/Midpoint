@@ -1,64 +1,47 @@
-# Midpoint
+# Midpoint — AI Problem Analyzer & Hint-First Coach
 
-A zero-login Binary Search practice lab. Explain the search for 31 in the fixed nine-element array. The tutor gives up to two hints across three learner turns and assesses the explanation when the run ends.
+Midpoint is an interactive **Binary Search studio** and **Multi-Language AI Problem Analyzer** powered by **Midpoint AI × Gemini**. Rather than handing out copy-paste answers, Midpoint analyzes problem statements across **Python**, **Java**, **C / C++**, **JavaScript**, and general **DSA** to provide structured, spoiler-free hints, language guardrails, complexity analysis, manual dry runs, and live code feedback.
 
-## Run locally
+## Core Capabilities
 
-Use Node.js 24 and npm. In this workspace the dependencies are already installed. For a fresh checkout or extracted archive, first run `npm ci`.
+- **Visual Binary Search Studio (`/lab`)**:
+  - **Range Sketch**: Interactive 9-cell array board for placing `Low`, `Mid`, and `High` pointers cleanly with zero turn penalty.
+  - **Trace Notebook & 3-Turn Graded Practice**: Compare written reasoning or tabular search logs against the verified bisection trace (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`), using server-signed HMAC continuation state (`/api/tutor`).
+  - **Canonical Trace Player & Sandboxed JavaScript Lab**: Scrub through each verified comparison (`TracePlayer`) and test `binarySearch(arr, target)` inside an opaque-origin `<iframe sandbox="allow-scripts">` Web Worker with a `1000ms` execution watchdog (`CodeLab`).
+- **Left Sidebar + Multi-Language Problem Showcase (`/lab`)**:
+  - **Curated Language Tracks**: Switch seamlessly between **Binary Search Studio**, **Python**, **Java**, **C / C++**, **DSA**, or paste **+ Custom** problem statements.
+  - **Midpoint AI × Gemini Problem Analyzer (`/api/analyze`)**: Produces 3 progressive hints (`Hint 01` → `03`), constraints, edge cases, guiding questions, and language-specific guardrails (e.g., Python `//` floor division and `deque.popleft()`, Java/C++ overflow-safe midpoints, C++ `size_t` underflow protection), backed by an in-memory LRU+TTL cache (`X-Midpoint-Cache: HIT | MISS`).
+- **Midpoint AI × Gemini Coaching (`/api/chat`)**:
+  - **Spoiler-Free Coaching**: Streams personalized hints via SSE using `@google/genai` (`gemini-3.5-flash-lite`) with an automatic first-token watchdog (`7500ms`) and seamless fallback to Midpoint's deterministic hint engine (`src/lib/hintEngine.ts`) so the chat never hangs.
+  - **Hint Depth & Interactive Tools**: Choose **Subtle**, **Focused**, or **Guided** depth, and invoke **Next hint**, **Check attempt**, **Complexity check**, **Dry-run trace**, or **Adversarial tests** at any stage.
+
+## Architecture Overview
+
+- [src/app/page.tsx](file:///Users/riteshsg/Documents/Midpoint/src/app/page.tsx) — Homepage with interactive bisection / multi-language `HeroMotion`, scroll-triggered reveals (`ScrollReveal`), studio tracks, and workflow overview.
+- [src/app/lab/page.tsx](file:///Users/riteshsg/Documents/Midpoint/src/app/lab/page.tsx) — Two-zone Left Sidebar + Right Showcase workspace hosting Binary Search Studio and Multi-Language Problem Analyzer.
+- [src/app/AiChat.tsx](file:///Users/riteshsg/Documents/Midpoint/src/app/AiChat.tsx) — Streaming SSE AI coach client with memoized Markdown/table rendering, hint depth controls, and quick actions.
+- [src/lib/hintEngine.ts](file:///Users/riteshsg/Documents/Midpoint/src/lib/hintEngine.ts) — Multi-pattern deterministic analyzer, language detector, attempt inspector, and offline hint generator.
+- [src/lib/geminiHints.ts](file:///Users/riteshsg/Documents/Midpoint/src/lib/geminiHints.ts) — `@google/genai` integration with structured JSON output (`Type`), streaming first-chunk watchdog, bounded LRU cache, and spoiler-code checks.
+- [src/lib/security.ts](file:///Users/riteshsg/Documents/Midpoint/src/lib/security.ts) — Sliding-window IP rate limiter, shared JSON body size/Zod validator, control-character sanitization, prompt-injection detection, and full-code spoiler guard.
+- [src/app/api/analyze/route.ts](file:///Users/riteshsg/Documents/Midpoint/src/app/api/analyze/route.ts), [src/app/api/chat/route.ts](file:///Users/riteshsg/Documents/Midpoint/src/app/api/chat/route.ts), [src/app/api/tutor/route.ts](file:///Users/riteshsg/Documents/Midpoint/src/app/api/tutor/route.ts) — Hardened route handlers.
+- [next.config.ts](file:///Users/riteshsg/Documents/Midpoint/next.config.ts) — Strict HTTP security headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `HSTS`) and compression.
+
+## Security & Accessibility
+
+- **Zero Client Secrets**: `GEMINI_API_KEY`, `GEMINI_MODEL`, and `SESSION_SECRET` stay strictly server-side; `.env*` is gitignored.
+- **Abuse & Injection Defense**: All API endpoints enforce rate limits (`429` + `Retry-After`), body-size caps (`413`), Zod strict validation (`400`), input sanitization, prompt-injection clamping, and `no-store` cache directives.
+- **Accessibility**: Keyboard skip links (`Skip to main content`), WAI-ARIA `tablist`/`tabpanel` keyboard navigation (`ArrowLeft`/`ArrowRight`), live status regions (`aria-live="polite"`), semantic heading progression, `:focus-visible` outlines, and `prefers-reduced-motion` compliance.
+
+## Local Setup & Verification
 
 ```sh
+cp .env.example .env.local
+# Add your server-side GEMINI_API_KEY and optional SESSION_SECRET
+npm ci
+npm test
+npx tsc --noEmit
+npm run build
 npm run dev
 ```
 
-Open the local address printed by Next.js, normally http://localhost:3000. For an optimized build, run `npm run build` and then `npm start`. If port 3000 is busy, run `npm run dev -- --port 3100`.
-
-## Enable Gemini
-
-Open `.env.local` in the project root (for a fresh download, copy `.env.example` to `.env.local` first). Set `GEMINI_API_KEY` to your own free-tier Gemini developer API key, then restart Next.js. The default model is `gemini-flash-latest`. The optional `GEMINI_MODEL` setting accepts another compatible model enabled for your free-tier account. Keep credentials out of Git and client-side variables.
-
-Submit an original explanation, such as “I would check each element in order.” An evaluated response without the amber fallback badge indicates the provider supplied a valid classification. Empty submissions, explicit solution requests, and recognized injection attempts use the deterministic path without a provider call.
-
-## Practice
-
-1. Read the indexed array and explanation checklist. Expand the concept notes if needed.
-2. Type your reasoning and press Enter or Send. Shift+Enter inserts a line break. Sending whitespace counts as a turn.
-3. A neutral clarification may occur only on the first turn. A correct explanation ends the run immediately. Success independently earns Demonstrated Understanding, and success after a hint earns Developing.
-4. Show Solution ends the run immediately with Getting Started. An incomplete third turn also opens the canonical trace. Step through its three comparisons to see the middle element and discarded cells.
-5. Start New Run clears the conversation, input, assessment and all counters.
-
-## Implementation
-
-Next.js App Router, React, TypeScript, Tailwind and custom CSS. The tutor route uses Gemini's REST endpoint and validates structured output with Zod. Gemini can write one personalized hint per permitted hint turn. Midpoint checks the proposed question and uses the local hint when it fails validation. End-of-run findings include a checkpoint, a learner quotation and an observation. The server verifies that each excerpt occurs in a learner submission before displaying the finding. Clarifications, redirects, counters and understanding labels remain controlled by the state machine. The fallback handles missing credentials, provider errors, a ten-second timeout, and invalid structured output after one retry. Its deterministic recognizer is narrower than the model for unusual prose.
-
-- `src/lib/card.ts` holds the fixed exercise, reference trace and grounding text.
-- `src/lib/state.ts` applies caps, assessments and hint progression.
-- `src/lib/tutor.ts` classifies messages and handles provider failure.
-- `src/app/api/tutor/route.ts` validates requests and signs continuation state. A single-use signature prevents replay within the local server. Unused continuations expire after one hour or a server restart. Only signatures are held in memory.
-- `src/app/page.tsx` provides the responsive workspace and handles reset during pending responses.
-- `src/app/TracePlayer.tsx` replays the canonical worked solution.
-
-No accounts, analytics, tracking cookies, browser persistence, or conversation database. When Gemini is configured, learner text and current conversation history are sent to Google for evaluation. Use exercise reasoning only.
-
-## Verification
-
-`npm test` runs the ten PRD scenarios plus malformed provider output, signed request validation, concurrent replay and provider status variants. `npm run build` checks TypeScript and generates the production page and tutor route. The local delivery was also exercised through the rendered interface with a DOM harness.
-
-## Delivery scope
-
-Prepared for local use. A real Gemini call requires the user's server-side key. Before multi-instance deployment, replace the single-process continuation registry with a shared atomic consume operation and configure a stable SESSION_SECRET. Public hosting is deferred at the owner's request.
-
-## Trace notebook and review
-
-Choose **Trace notebook** in the response dock to record low, high, middle index and inspected value. Add a comparison for each iteration, then record the final index and inspection count. You can switch between written reasoning and the table while drafting. Only Send submits the selected format, using one turn. Drafts stay in memory and reset with the run.
-
-After assessment, the last submitted table is compared with the reference, including omitted steps and extra inspections. The replay shows all three pointers, with a keyboard-accessible comparison scrubber. Successful learners can open the replay from their assessment too.
-
-## Motion and playback
-
-After a run, choose **Play trace** to watch the active interval shrink and the midpoint move. Pause at a comparison or use the slider or arrow buttons to take control. Replay starts again from the initial bounds. The workspace respects the device's reduced-motion preference, with the same values and decisions available in every frame.
-
-## Post-run JavaScript lab
-
-Open **JavaScript code lab** in the assessment and implement `binarySearch(arr, target)`. Run six tests covering the practice array, first and last positions, an absent target, an empty array, and a single element. Each row shows the input, expected index and returned result. Code runs locally in a dedicated worker launched from an opaque-origin sandboxed frame. A one-second watchdog stops a stalled run. Editing the implementation clears its old results. Starting a new tutoring run clears the code draft and cancels pending execution.
-
-Notebook hints now address the first unresolved entry and progress on the next attempt. If the third attempt remains incomplete, the assessment identifies that entry and recommends a focused revision. Fallback replies retain their mode label in the conversation.
+`npm test` executes the full Vitest suite covering problem pattern classification, multi-language guardrails, spoiler/injection defense, rate limiting, SSE chat streaming, signed tutor state integrity, trace notebook comparisons, and Web Worker timeout termination.

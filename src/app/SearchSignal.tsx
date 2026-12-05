@@ -63,6 +63,23 @@ export function SearchSignal() {
         </g>
         <g fill="none" stroke="#6d87a8" strokeWidth="0.8" opacity="0.7">
           <path d="M8 94h44m156 0h44M130 6v14m0 148v14" />
+          <circle
+            cx="130"
+            cy="94"
+            r="26"
+            stroke="#9e93ff"
+            strokeWidth="0.9"
+            strokeDasharray="4 6"
+            className="optic-ring-spin"
+          />
+          <circle
+            cx="130"
+            cy="94"
+            r="11"
+            stroke="#56f0c8"
+            strokeWidth="1"
+            className="optic-ping"
+          />
           <circle cx="130" cy="94" r="5" stroke="#56f0c8" strokeWidth="1.2" />
         </g>
       </svg>

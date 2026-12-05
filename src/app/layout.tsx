@@ -5,6 +5,7 @@ import {
   Space_Grotesk,
 } from "next/font/google";
 import "./style.css";
+import { AmbientOrbits } from "./AmbientOrbits";
 
 const display = Space_Grotesk({
   subsets: ["latin"],
@@ -44,7 +45,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       lang="en"
       className={`${display.variable} ${sans.variable} ${serif.variable} ${mono.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        <AmbientOrbits />
+        <div className="app-foreground">{children}</div>
+      </body>
     </html>
   );
 }

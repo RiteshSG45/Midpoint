@@ -89,6 +89,9 @@ const COMPARISON_ROWS = [
 export default function HomePage() {
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header>
         <div className="header-inner">
           <Link href="/" className="brand">
@@ -106,7 +109,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="home-main">
+      <main id="main-content" tabIndex={-1} className="home-main">
         <section className="home-hero" aria-label="Introduction">
           <div className="home-hero-copy">
             <div className="eyebrow hero-stagger hero-s1">
@@ -205,6 +208,13 @@ export default function HomePage() {
                     <span className="step-num">{item.num}</span>
                     <span className="step-tag">{item.tag}</span>
                   </div>
+                  <div className="step-progress" aria-hidden="true">
+                    <i
+                      style={{
+                        width: `${(idx + 1) * 25}%`,
+                      }}
+                    />
+                  </div>
                   <h3>{item.title}</h3>
                   <p>{item.detail}</p>
                 </article>
@@ -262,6 +272,31 @@ export default function HomePage() {
 
         <ScrollReveal delayMs={60}>
           <section className="home-cta-banner" aria-label="Enter studio">
+            <svg
+              className="cta-orbit-art"
+              viewBox="0 0 200 200"
+              aria-hidden="true"
+            >
+              <circle
+                cx="100"
+                cy="100"
+                r="76"
+                fill="none"
+                stroke="rgba(78,242,200,0.22)"
+                strokeWidth="1.2"
+                strokeDasharray="6 8"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="48"
+                fill="none"
+                stroke="rgba(255,178,125,0.22)"
+                strokeWidth="1"
+                strokeDasharray="3 6"
+              />
+              <circle cx="176" cy="100" r="3.5" fill="#4ef2c8" />
+            </svg>
             <div>
               <div className="eyebrow">
                 <span className="dot" /> Ready to practice

@@ -74,6 +74,7 @@ export function TracePlayer() {
       </p>
       <div className="framebuttons playback">
         <button
+          type="button"
           className="play-control"
           onClick={() => {
             if (!playing && step === last) setStep(0);
@@ -82,10 +83,14 @@ export function TracePlayer() {
         >
           {playing ? "Ⅱ  Pause" : step === last ? "↻  Replay" : "▶  Play trace"}
         </button>
-        <button disabled={!step} onClick={() => seek(step - 1)}>
+        <button type="button" disabled={!step} onClick={() => seek(step - 1)}>
           ← Previous
         </button>
-        <button disabled={step === 2} onClick={() => seek(step + 1)}>
+        <button
+          type="button"
+          disabled={step === 2}
+          onClick={() => seek(step + 1)}
+        >
           Next →
         </button>
       </div>

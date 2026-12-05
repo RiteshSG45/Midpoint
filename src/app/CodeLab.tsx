@@ -42,6 +42,7 @@ export function CodeLab({
   return (
     <div className="code-lab">
       <button
+        type="button"
         className="lab-toggle"
         aria-expanded={open}
         aria-controls="code-workspace"
@@ -71,6 +72,7 @@ export function CodeLab({
         />
         <div className="lab-actions">
           <button
+            type="button"
             className="primary"
             disabled={running || !source.trim()}
             onClick={check}
@@ -78,7 +80,11 @@ export function CodeLab({
             {running ? "Running…" : "Run six tests"}
           </button>
           {running && (
-            <button className="reset" onClick={() => active.current?.abort()}>
+            <button
+              type="button"
+              className="reset"
+              onClick={() => active.current?.abort()}
+            >
               Stop
             </button>
           )}

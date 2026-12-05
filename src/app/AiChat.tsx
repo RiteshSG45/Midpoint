@@ -1,6 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ChatMode, ChatRequest, RequestKind } from "../lib/aiCoach";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import type {
+  ChatMode,
+  ChatRequest,
+  HintDepth,
+  RequestKind,
+} from "../lib/aiCoach";
 import type { LanguageId } from "../lib/analyzer";
 
 interface ChatMessage {
@@ -21,27 +26,49 @@ const STARTER_PROMPTS: {
   {
     label: "Next hint",
     prompt:
-      "Give me a small, targeted hint for my next step on this problem without giving away the full solution.",
+      "Give me a targeted hint for my next step on this problem without giving away the full solution.",
     kind: "hint",
   },
   {
-    label: "Check my attempt",
+    label: "Check attempt",
     prompt:
-      "Review my current attempt and let me know what looks right, what's missing, and one hint to improve it.",
+      "Review my current attempt and let me know what looks right, what is missing, and one hint to improve it.",
     mode: "check",
     kind: "check",
   },
   {
-    label: "Edge cases to watch",
+    label: "Complexity check",
     prompt:
-      "What tricky edge cases or boundary conditions should I test on this problem?",
+      "Analyze the time and space complexity trade-offs for this problem without revealing full solution code.",
+    kind: "complexity",
   },
   {
-    label: "Core invariant",
+    label: "Dry-run trace",
     prompt:
-      "What key invariant or property should stay true as my algorithm runs?",
+      "Walk me through a tiny 3-element dry run showing how the key state variables update step by step.",
+    kind: "dry-run",
+  },
+  {
+    label: "Adversarial tests",
+    prompt:
+      "Give me 3-4 tricky edge-case or adversarial inputs that often break naive solutions on this problem.",
+    kind: "tests",
   },
 ];
+
+const HINT_DEPTHS: { id: HintDepth; label: string }[] = [
+  { id: "nudge", label: "Subtle" },
+  { id: "focused", label: "Focused" },
+  { id: "guided", label: "Guided" },
+];
+
+function formatKindLabel(kind?: RequestKind, mode?: ChatMode): string {
+  if (kind === "complexity") return "Complexity Lab";
+  if (kind === "dry-run") return "Dry Run";
+  if (kind === "tests") return "Test Cases";
+  if (kind === "check" || mode === "check") return "Attempt Check";
+  return "Hint Coach";
+}
 
 function formatModelLabel(model?: string): string {
   if (!model || model === "Midpoint AI") return "Local Engine";
@@ -113,7 +140,7 @@ function parseTableCells(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
-function RichMessage({ text }: { text: string }) {
+const RichMessage = memo(function RichMessage({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   const fence = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
   let last = 0;
@@ -229,7 +256,7 @@ function RichMessage({ text }: { text: string }) {
   if (last < text.length) pushTextSegment(text.slice(last));
 
   return <div className="ai-rich">{blocks}</div>;
-}
+});
 
 export function AiChat({
   problemStatement,
@@ -238,6 +265,7 @@ export function AiChat({
   analysisSummary,
   hintsUnlocked,
   workspace,
+  quickPrompt,
 }: {
   problemStatement?: string;
   problemTitle?: string;
@@ -245,16 +273,31 @@ export function AiChat({
   analysisSummary?: string;
   hintsUnlocked: number;
   workspace: ChatRequest["workspace"];
+  quickPrompt?: {
+    id: number;
+    text: string;
+    kind?: RequestKind;
+    mode?: ChatMode;
+  } | null;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [chatMode, setChatMode] = useState<ChatMode>("guide");
+  const [hintDepth, setHintDepth] = useState<HintDepth>("focused");
   const [streaming, setStreaming] = useState(false);
   const [err, setErr] = useState("");
   const feedRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stickToBottom = useRef(true);
+  const lastQuickPromptId = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!quickPrompt || quickPrompt.id === lastQuickPromptId.current) return;
+    lastQuickPromptId.current = quickPrompt.id;
+    void sendMessage(quickPrompt.text, quickPrompt.mode, quickPrompt.kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickPrompt]);
 
   useEffect(() => {
     return () => {
@@ -355,6 +398,7 @@ export function AiChat({
           message: text,
           chatMode: activeMode,
           requestKind,
+          hintDepth,
           problemStatement: problemStatement?.trim() || undefined,
           language,
           analysisSummary: analysisSummary?.trim() || undefined,
@@ -503,7 +547,19 @@ export function AiChat({
           </button>
         </div>
         <div className="ai-toolbar-meta">
-          <span className="hints-only-pill">No Full Spoilers</span>
+          <div className="ai-depth-group" role="group" aria-label="Hint depth">
+            {HINT_DEPTHS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={hintDepth === d.id}
+                disabled={streaming}
+                onClick={() => setHintDepth(d.id)}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
           {messages.length > 0 && (
             <button
               type="button"
@@ -523,6 +579,8 @@ export function AiChat({
         onScroll={handleFeedScroll}
         role="log"
         aria-live="polite"
+        aria-relevant="additions"
+        aria-label="AI Hint Coach conversation"
       >
         <div className="bubble ai-welcome">
           <label>
@@ -562,10 +620,7 @@ export function AiChat({
               {m.role === "user" ? "You" : "Midpoint AI"}
               {m.role === "assistant" && (
                 <small className="gemini-tag">
-                  {formatModelLabel(m.model)} ·{" "}
-                  {m.kind === "check" || m.mode === "check"
-                    ? "Check"
-                    : "Hint Coach"}
+                  {formatModelLabel(m.model)} · {formatKindLabel(m.kind, m.mode)}
                 </small>
               )}
             </label>
@@ -590,6 +645,22 @@ export function AiChat({
       {err && (
         <div role="alert" className="warn">
           {err}
+        </div>
+      )}
+
+      {messages.length > 0 && (
+        <div className="ai-quick-actions" aria-label="Quick coaching tools">
+          {STARTER_PROMPTS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className="ai-quick-pill"
+              disabled={streaming}
+              onClick={() => sendMessage(item.prompt, item.mode, item.kind)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       )}
 

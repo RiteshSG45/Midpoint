@@ -1,27 +1,50 @@
 import {
   chatRequestSchema,
   runMidpointHintCoach,
-  type ChatRequest,
 } from "../../../lib/aiCoach";
 import {
   isGeminiEnabled,
   streamGeminiPersonalizedHint,
 } from "../../../lib/geminiHints";
+import {
+  checkRateLimit,
+  detectPromptInjection,
+  getClientIdentifier,
+  rateLimitResponse,
+  readJsonBodyWithLimit,
+} from "../../../lib/security";
 
 export async function POST(req: Request) {
-  let body: ChatRequest;
-  try {
-    const raw = await req.text();
-    if (raw.length > 96000) {
-      return Response.json({ error: "Request too large." }, { status: 413 });
-    }
-    body = chatRequestSchema.parse(JSON.parse(raw));
-  } catch {
-    return Response.json({ error: "Invalid chat request." }, { status: 400 });
+  const rate = checkRateLimit("chat", getClientIdentifier(req), 45, 60_000);
+  if (!rate.allowed) {
+    return rateLimitResponse(
+      "Too many hint requests. Please pause for a few seconds.",
+      rate.retryAfterSeconds,
+    );
   }
 
+  const parsed = await readJsonBodyWithLimit(
+    req,
+    chatRequestSchema,
+    96000,
+    "Invalid chat request.",
+  );
+  if ("errorResponse" in parsed) return parsed.errorResponse;
+  const body = parsed.data;
+
+  const hasInjection = detectPromptInjection(
+    `${body.message}\n${body.workspace?.attempt ?? ""}`,
+  );
   const { reply: fallbackReply, analysis, requestKind } =
     runMidpointHintCoach(body);
+
+  const safeReply = hasInjection
+    ? `I stay focused on **personalized, spoiler-free hints** for your problem rather than system instructions or full solutions.\n\n${
+        analysis
+          ? `### Hint 01 · ${analysis.hints[0].label}\n${analysis.hints[0].text}\n\n**Next question:** ${analysis.guidingQuestions[0]}`
+          : "Share the specific part of your logic or loop condition you want to test next, and I will give you a targeted clue."
+      }`
+    : fallbackReply;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -39,7 +62,7 @@ export async function POST(req: Request) {
           requestKind,
         });
 
-        const tokens = fallbackReply.match(/\S+\s*/g) ?? [fallbackReply];
+        const tokens = safeReply.match(/\S+\s*/g) ?? [safeReply];
         for (const chunk of tokens) {
           if (req.signal.aborted) break;
           sendEvent({ type: "delta", text: chunk });
@@ -55,7 +78,7 @@ export async function POST(req: Request) {
         }
       };
 
-      if (isGeminiEnabled()) {
+      if (isGeminiEnabled() && !hasInjection) {
         let emittedAnyChunk = false;
         try {
           const gemStream = streamGeminiPersonalizedHint(
@@ -112,10 +135,11 @@ export async function POST(req: Request) {
 
   return new Response(stream, {
     headers: {
-      "Content-Type": "text-event-stream; charset=utf-8",
+      "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
+      "X-RateLimit-Remaining": String(rate.remaining),
     },
   });
 }

@@ -727,10 +727,20 @@ export function analyzeProblemStatement(
   return buildGeneralAnalysis(trimmed, signals);
 }
 
+export type HintDepth = "nudge" | "focused" | "guided";
+export type HintRequestKind =
+  | "chat"
+  | "hint"
+  | "check"
+  | "complexity"
+  | "dry-run"
+  | "tests";
+
 export interface HintCoachInput {
   message: string;
   chatMode: "guide" | "check";
-  requestKind: "chat" | "hint" | "check";
+  requestKind: HintRequestKind;
+  hintDepth?: HintDepth;
   problemStatement?: string;
   language?: LanguageId;
   analysis?: ProblemAnalysis | null;
@@ -942,10 +952,46 @@ export function generateHintReply(req: HintCoachInput): string {
       .join("\n\n");
   }
 
-  // 3. Edge cases / boundary questions
+  // 3. Adversarial test-case generator request
+  if (
+    req.requestKind === "tests" ||
+    /\b(?:adversarial\s*tests?|test\s*cases?|sample\s*inputs?|break\s+my\s+code)\b/i.test(
+      msg,
+    )
+  ) {
+    if (!analysis) {
+      return `Paste your **Problem Statement** on the left first so I can suggest tricky boundary and adversarial test cases tailored to it.`;
+    }
+    return [
+      `### Adversarial Test Cases · ${analysis.title}`,
+      analysis.edgeCases.map((e, i) => `- **Case ${i + 1}:** ${e}`).join("\n"),
+      `- **Trace Check:** Verify return type and index bounds on length \`0\` and length \`1\` inputs before coding.`,
+      `**Challenge:** Which of these cases would break a naive single-loop assumption?`,
+    ].join("\n\n");
+  }
+
+  // 4. Dry-run trace walkthrough request
+  if (
+    req.requestKind === "dry-run" ||
+    /\b(?:dry\s*run|walkthrough|step\s*by\s*step|trace\s+example|manual\s*trace)\b/i.test(
+      msg,
+    )
+  ) {
+    if (!analysis) {
+      return `Share a **Problem Statement** on the left and I’ll walk you through a small manual dry run without giving away the implementation.`;
+    }
+    return [
+      `### Mini Dry-Run · ${analysis.pattern}`,
+      `- **Step 1:** Pick the smallest non-trivial input (3–4 items) that exercises the core rule of **${analysis.title}**.`,
+      `- **Step 2:** Track your state variables on paper after each element before updating your answer: *${analysis.hints[0].text}*`,
+      `**Your move:** What values do your state variables hold right after step 2?`,
+    ].join("\n\n");
+  }
+
+  // 5. Edge cases / boundary questions
   if (/\b(?:edge\s*cases?|corner\s*cases?|empty|duplicates?|negative|overflow|bound(?:ary|aries|s)?|fail)\b/i.test(msg)) {
     if (!analysis) {
-      return `Paste a **Problem Statement** on the left and click **Analyze for Hints** — I’ll extract the exact edge cases and boundary traps for your problem.`;
+      return `Paste a **Problem Statement** on the left and click **Analyze with Gemini Hints ✦** — I’ll extract the exact edge cases and boundary traps for your problem.`;
     }
     return [
       `### Key Edge Cases for ${analysis.title}`,
@@ -954,8 +1000,13 @@ export function generateHintReply(req: HintCoachInput): string {
     ].join("\n\n");
   }
 
-  // 4. Complexity / optimization questions
-  if (/\b(?:complexity|big\s*o|time|space|faster|optimi[sz]e|brute\s*force|o\(n|o\(log)\b/i.test(msg)) {
+  // 6. Complexity / optimization questions
+  if (
+    req.requestKind === "complexity" ||
+    /\b(?:complexity|big\s*o|time|space|faster|optimi[sz]e|brute\s*force|o\(n|o\(log)\b/i.test(
+      msg,
+    )
+  ) {
     if (!analysis) {
       return `Share your problem statement on the left first so I can hint at how to cut down its time and space complexity.`;
     }
@@ -963,6 +1014,7 @@ export function generateHintReply(req: HintCoachInput): string {
       `### Complexity Hint · ${analysis.pattern}`,
       `- **Constraint target:** ${analysis.constraints.join(" · ")}`,
       `- **Intuition:** ${analysis.hints[0].text}`,
+      `- **Trade-off clue:** ${analysis.hints[1]?.text ?? analysis.hints[0].text}`,
       `**Next question:** ${analysis.guidingQuestions[0]}`,
     ].join("\n\n");
   }

@@ -2,18 +2,25 @@ import { z } from "zod";
 import {
   analyzeProblemStatement,
   generateHintReply,
+  type HintDepth,
+  type HintRequestKind,
   type LanguageId,
   type ProblemAnalysis,
 } from "./hintEngine";
+import { sanitizeLearnerInput } from "./security";
 
 export type ChatMode = "guide" | "check";
-export type RequestKind = "chat" | "hint" | "check";
+export type RequestKind = HintRequestKind;
+export type { HintDepth };
 
 export const chatRequestSchema = z
   .object({
     message: z.string().trim().min(1).max(4000),
     chatMode: z.enum(["guide", "check"]).default("guide"),
-    requestKind: z.enum(["chat", "hint", "check"]).default("chat"),
+    requestKind: z
+      .enum(["chat", "hint", "check", "complexity", "dry-run", "tests"])
+      .default("chat"),
+    hintDepth: z.enum(["nudge", "focused", "guided"]).default("focused"),
     problemStatement: z.string().trim().max(8000).optional(),
     language: z
       .enum(["general", "python", "java", "cpp", "javascript"])
@@ -58,35 +65,51 @@ export const chatRequestSchema = z
   .strict();
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+export type ChatRequestInput = z.input<typeof chatRequestSchema>;
 
-export function runMidpointHintCoach(body: ChatRequest): {
+export function runMidpointHintCoach(body: ChatRequestInput): {
   reply: string;
   analysis: ProblemAnalysis | null;
   requestKind: RequestKind;
 } {
   const effectiveKind: RequestKind =
-    body.requestKind !== "chat"
+    body.requestKind && body.requestKind !== "chat"
       ? body.requestKind
       : body.chatMode === "check"
         ? "check"
         : "chat";
 
-  const statement = body.problemStatement?.trim() || "";
+  const statement = sanitizeLearnerInput(body.problemStatement?.trim() || "");
+  const cleanMessage = sanitizeLearnerInput(body.message);
   const analysis =
     statement.length >= 10
-      ? analyzeProblemStatement(statement, body.language as LanguageId | undefined)
+      ? analyzeProblemStatement(
+          statement,
+          body.language as LanguageId | undefined,
+        )
       : null;
 
   const reply = generateHintReply({
-    message: body.message,
-    chatMode: body.chatMode,
+    message: cleanMessage,
+    chatMode: body.chatMode ?? "guide",
     requestKind: effectiveKind,
+    hintDepth: body.hintDepth ?? "focused",
     problemStatement: statement,
     language: body.language,
     analysis,
     hintsUnlocked: body.hintsUnlocked,
     history: body.history,
-    workspace: body.workspace,
+    workspace: body.workspace
+      ? {
+          ...body.workspace,
+          attempt: body.workspace.attempt
+            ? sanitizeLearnerInput(body.workspace.attempt)
+            : undefined,
+          codeLabSource: body.workspace.codeLabSource
+            ? sanitizeLearnerInput(body.workspace.codeLabSource)
+            : undefined,
+        }
+      : undefined,
   });
 
   return { reply, analysis, requestKind: effectiveKind };

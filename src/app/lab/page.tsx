@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { trace } from "../../lib/card";
 import {
   analyzeProblemStatement,
@@ -16,6 +16,7 @@ import { CodeLab } from "../CodeLab";
 import { TracePlayer } from "../TracePlayer";
 import { AiChat } from "../AiChat";
 import { Mark } from "../Mark";
+import type { ChatMode, RequestKind } from "../../lib/aiCoach";
 import { type State } from "../../lib/state";
 import { TraceNotebook } from "../Notebook";
 import {
@@ -74,6 +75,12 @@ export default function LabPage() {
   const [analyzeErr, setAnalyzeErr] = useState("");
   const [hintsUnlocked, setHintsUnlocked] = useState(1);
   const [attemptText, setAttemptText] = useState("");
+  const [quickPrompt, setQuickPrompt] = useState<{
+    id: number;
+    text: string;
+    kind?: RequestKind;
+    mode?: ChatMode;
+  } | null>(null);
 
   // Primary Binary Search Studio state
   const [tutorTab, setTutorTab] = useState<"ai" | "socratic">("ai");
@@ -280,15 +287,33 @@ export default function LabPage() {
     }
   }
 
-  const visibleProblems =
-    trackFilter === "all"
-      ? PROBLEM_LIBRARY
-      : PROBLEM_LIBRARY.filter((item) => item.track === trackFilter);
+  const visibleProblems = useMemo(
+    () =>
+      trackFilter === "all"
+        ? PROBLEM_LIBRARY
+        : PROBLEM_LIBRARY.filter((item) => item.track === trackFilter),
+    [trackFilter],
+  );
 
-  const analyzerSummaryText =
-    activeView === "binary-search"
-      ? `Title: ${bsAnalysis.title}\nPattern: ${bsAnalysis.pattern}\nSummary: ${bsAnalysis.summary}`
-      : `Title: ${analysis.title}\nPattern: ${analysis.pattern} (${analysis.language})\nSummary: ${analysis.summary}\nHints unlocked: ${hintsUnlocked}/3`;
+  const analyzerSummaryText = useMemo(
+    () =>
+      activeView === "binary-search"
+        ? `Title: ${bsAnalysis.title}\nPattern: ${bsAnalysis.pattern}\nSummary: ${bsAnalysis.summary}`
+        : `Title: ${analysis.title}\nPattern: ${analysis.pattern} (${analysis.language})\nSummary: ${analysis.summary}\nHints unlocked: ${hintsUnlocked}/3`,
+    [activeView, bsAnalysis, analysis, hintsUnlocked],
+  );
+
+  const bsWorkspace = useMemo(
+    () => ({
+      pointers: sketch,
+      notebook: book,
+      socraticTurns: turns,
+      hintsUsed: hints,
+      done,
+      codeLabSource: codeDraft || undefined,
+    }),
+    [sketch, book, turns, hints, done, codeDraft],
+  );
 
   const showAnalyzedDeck =
     activeView === "analyzer" &&
@@ -297,6 +322,9 @@ export default function LabPage() {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header>
         <div className="header-inner">
           <Link href="/" className="brand">
@@ -329,6 +357,7 @@ export default function LabPage() {
             {sidebarOpen ? "Close" : "Tracks"}
           </button>
           <button
+            type="button"
             className="reset"
             onClick={
               activeView === "binary-search"
@@ -341,7 +370,7 @@ export default function LabPage() {
         </div>
       </header>
 
-      <main className="studio-shell">
+      <main id="main-content" tabIndex={-1} className="studio-shell">
         {/* LEFT SIDEBAR */}
         <aside
           className={"studio-sidebar " + (sidebarOpen ? "is-open" : "")}
@@ -567,19 +596,30 @@ export default function LabPage() {
                       className="studio-tabs"
                       role="tablist"
                       aria-label="Tutor mode"
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                          setTutorTab((t) =>
+                            t === "ai" ? "socratic" : "ai",
+                          );
+                        }
+                      }}
                     >
                       <button
+                        id="studio-tab-ai"
                         type="button"
                         role="tab"
                         aria-selected={tutorTab === "ai"}
+                        aria-controls="studio-panel-ai"
                         onClick={() => setTutorTab("ai")}
                       >
                         <span aria-hidden="true">✦</span> AI Hints
                       </button>
                       <button
+                        id="studio-tab-socratic"
                         type="button"
                         role="tab"
                         aria-selected={tutorTab === "socratic"}
+                        aria-controls="studio-panel-socratic"
                         onClick={() => setTutorTab("socratic")}
                       >
                         Graded <small>{turns}/3</small>
@@ -588,6 +628,9 @@ export default function LabPage() {
                   </div>
 
                   <div
+                    id="studio-panel-ai"
+                    role="tabpanel"
+                    aria-labelledby="studio-tab-ai"
                     hidden={tutorTab !== "ai"}
                     className={
                       "tab-pane " + (tutorTab === "ai" ? "is-active" : "")
@@ -599,18 +642,14 @@ export default function LabPage() {
                       language="javascript"
                       analysisSummary={analyzerSummaryText}
                       hintsUnlocked={bsHintsUnlocked}
-                      workspace={{
-                        pointers: sketch,
-                        notebook: book,
-                        socraticTurns: turns,
-                        hintsUsed: hints,
-                        done,
-                        codeLabSource: codeDraft || undefined,
-                      }}
+                      workspace={bsWorkspace}
                     />
                   </div>
 
                   <div
+                    id="studio-panel-socratic"
+                    role="tabpanel"
+                    aria-labelledby="studio-tab-socratic"
                     hidden={tutorTab !== "socratic"}
                     className={
                       "tab-pane " +
@@ -835,6 +874,7 @@ export default function LabPage() {
                     )}
                     <CodeLab key={runVersion} onSourceChange={setCodeDraft} />
                     <button
+                      type="button"
                       className="primary full"
                       onClick={resetBinarySearch}
                     >
@@ -861,6 +901,9 @@ export default function LabPage() {
                       {showAnalyzedDeck ? analysis.pattern : "HINTS ONLY"}
                     </span>
                   </div>
+                </div>
+                <div className="showcase-signal-wrap">
+                  <SearchSignal />
                 </div>
                 <div className="meter lab-meter">
                   <span>
@@ -907,6 +950,7 @@ export default function LabPage() {
 
                   <textarea
                     id="problem-statement"
+                    aria-label="Problem statement"
                     className="problem-input"
                     rows={4}
                     maxLength={8000}
@@ -999,7 +1043,21 @@ export default function LabPage() {
                                   Hint 0{hint.level}
                                 </span>
                                 <strong>{hint.label}</strong>
-                                {!unlocked && (
+                                {unlocked ? (
+                                  <button
+                                    type="button"
+                                    className="hint-discuss-btn"
+                                    onClick={() =>
+                                      setQuickPrompt({
+                                        id: Date.now(),
+                                        kind: "hint",
+                                        text: `Explain Hint 0${hint.level} ("${hint.label}") in more detail for this problem without revealing full solution code.`,
+                                      })
+                                    }
+                                  >
+                                    Ask AI ✦
+                                  </button>
+                                ) : (
                                   <button
                                     type="button"
                                     className="hint-reveal-inline"
@@ -1029,7 +1087,7 @@ export default function LabPage() {
                         </summary>
                         <div className="analysis-lists">
                           <div>
-                            <h4>Constraints</h4>
+                            <h3>Constraints</h3>
                             <ul>
                               {analysis.constraints.map((c) => (
                                 <li key={c}>{c}</li>
@@ -1037,7 +1095,7 @@ export default function LabPage() {
                             </ul>
                           </div>
                           <div>
-                            <h4>Edge Cases</h4>
+                            <h3>Edge Cases</h3>
                             <ul>
                               {analysis.edgeCases.map((e) => (
                                 <li key={e}>{e}</li>
@@ -1075,6 +1133,8 @@ export default function LabPage() {
                       </small>
                     </summary>
                     <textarea
+                      id="attempt-draft"
+                      aria-label="Your attempt or code draft"
                       className="attempt-input"
                       rows={4}
                       maxLength={6000}
@@ -1113,6 +1173,7 @@ export default function LabPage() {
                     analysisSummary={analyzerSummaryText}
                     hintsUnlocked={hintsUnlocked}
                     workspace={{ attempt: attemptText || undefined }}
+                    quickPrompt={quickPrompt}
                   />
                 </section>
               </div>

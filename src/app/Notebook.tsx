@@ -59,6 +59,7 @@ export function TraceNotebook({
       ))}
       <div className="framebuttons">
         <button
+          type="button"
           disabled={book.rows.length === 9}
           onClick={() => change({ ...book, rows: [...book.rows, blankRow()] })}
         >
@@ -66,6 +67,7 @@ export function TraceNotebook({
         </button>
         {book.rows.length > 1 && (
           <button
+            type="button"
             onClick={() => change({ ...book, rows: book.rows.slice(0, -1) })}
           >
             Remove last

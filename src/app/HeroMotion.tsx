@@ -68,19 +68,32 @@ export function HeroMotion() {
       aria-label="Interactive Binary Search & Hint Analyzer motion preview"
     >
       <div className="hm-top">
-        <div className="hm-mode-switch" role="tablist" aria-label="Preview mode">
+        <div
+          className="hm-mode-switch"
+          role="tablist"
+          aria-label="Preview mode"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              setTab((t) => (t === "bisection" ? "tracks" : "bisection"));
+            }
+          }}
+        >
           <button
+            id="hm-tab-bisection"
             type="button"
             role="tab"
             aria-selected={tab === "bisection"}
+            aria-controls="hm-panel-bisection"
             onClick={() => setTab("bisection")}
           >
             <span className="hm-pulse" aria-hidden="true" /> Binary Search
           </button>
           <button
+            id="hm-tab-tracks"
             type="button"
             role="tab"
             aria-selected={tab === "tracks"}
+            aria-controls="hm-panel-tracks"
             onClick={() => setTab("tracks")}
           >
             Python · Java · C++
@@ -133,7 +146,13 @@ export function HeroMotion() {
       </div>
 
       {tab === "bisection" ? (
-        <div className="hm-stage-pane" key="bisection">
+        <div
+          className="hm-stage-pane"
+          key="bisection"
+          id="hm-panel-bisection"
+          role="tabpanel"
+          aria-labelledby="hm-tab-bisection"
+        >
           <div className="hm-svg-stage" aria-hidden="true">
             <svg viewBox="0 0 360 96" className="hm-svg">
               <defs>
@@ -158,6 +177,24 @@ export function HeroMotion() {
                 r="46"
                 fill="url(#hm-halo)"
                 className="hm-svg-move"
+              />
+              <circle
+                cx={(midPct / 100) * 360}
+                cy="48"
+                r="14"
+                fill="none"
+                stroke={found ? "#4ef2c8" : "#ffb27d"}
+                strokeWidth="1.2"
+                className="hm-svg-move hm-beacon-ring"
+              />
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="96"
+                stroke="rgba(78, 242, 200, 0.25)"
+                strokeWidth="1.5"
+                className="hm-scan-sweep"
               />
               <path
                 d={`M ${(leftPct / 100) * 360 + 8} 84 Q ${(midPct / 100) * 360} 12 ${((leftPct + widthPct) / 100) * 360 - 8} 84`}
@@ -243,9 +280,32 @@ export function HeroMotion() {
             </div>
             <p>{STEP_NOTES[step]}</p>
           </div>
+
+          <div className="hm-compare" aria-hidden="true">
+            <div>
+              <span>Search space narrowed</span>
+              <b>
+                {Math.round(((step + 1) / trace.length) * 100)}% bisected · Step 0
+                {step + 1}
+              </b>
+            </div>
+            <div className="hm-bars">
+              <i
+                className="hm-bar-fast"
+                style={{ width: `${Math.round(((step + 1) / trace.length) * 100)}%` }}
+              />
+              <i className="hm-bar-slow" style={{ width: "100%" }} />
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="hm-track-preview hm-stage-pane" key={activeTrack.lang}>
+        <div
+          className="hm-track-preview hm-stage-pane"
+          key={activeTrack.lang}
+          id="hm-panel-tracks"
+          role="tabpanel"
+          aria-labelledby="hm-tab-tracks"
+        >
           <div className="hm-problem-box">
             <div className="hm-problem-meta">
               <span>{activeTrack.lang.toUpperCase()} PROBLEM STATEMENT</span>
