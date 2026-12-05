@@ -527,7 +527,7 @@ export function AiChat({
             disabled={streaming}
             onClick={() => setChatMode("guide")}
           >
-            Guide &amp; Ask
+            Guide
           </button>
           <button
             type="button"
@@ -535,7 +535,7 @@ export function AiChat({
             disabled={streaming}
             onClick={() => setChatMode("solve")}
           >
-            Solve &amp; explain
+            Solve
           </button>
         </div>
         <div className="ai-toolbar-meta">
@@ -557,13 +557,9 @@ export function AiChat({
             }
           >
             {hintsExhausted
-              ? `Hints 2/2 used`
-              : `Get Hint (${hintsRemaining} left)`}
+              ? `Hints 2/2`
+              : `Hint (${hintsRemaining} left)`}
           </button>
-          <span className="ai-context-pill" title="Live state shared with Gemini">
-            {pointerSummary}
-            {filledRows > 0 ? ` · ${filledRows} trace` : ""}
-          </span>
           <button
             type="button"
             className={"ai-clear " + (customKey ? "ai-key-active" : "")}
@@ -571,7 +567,7 @@ export function AiChat({
             aria-expanded={showKeyPanel}
             title="Optional personal Gemini API key"
           >
-            {customKey ? "Own key" : "API key"}
+            {customKey ? "Own key" : "Key"}
           </button>
           {messages.length > 0 && (
             <button
@@ -726,9 +722,7 @@ export function AiChat({
           <small>
             {streaming
               ? "Streaming from Gemini…"
-              : hintsExhausted
-                ? "2/2 hints used · Chat & Solve stay open"
-                : `${hintsRemaining}/2 hints left · Shift + Enter for new line`}
+              : `${pointerSummary}${filledRows > 0 ? ` · ${filledRows} trace` : ""} · ${hintsRemaining}/2 hints`}
           </small>
           <div className="ai-send-actions">
             {streaming ? (

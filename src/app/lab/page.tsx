@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { trace } from "../../lib/card";
 import { RangeSketch, type Sketch } from "../RangeSketch";
-import { SearchSignal } from "../SearchSignal";
 import { CodeLab } from "../CodeLab";
 import { TracePlayer } from "../TracePlayer";
 import { AiChat } from "../AiChat";
@@ -146,41 +145,38 @@ export default function LabPage() {
             Midpoint
           </Link>
           <nav className="workspace-nav" aria-label="Workspace">
-            <Link href="/">Home</Link>
-            <a href="#practice">Practice</a>
+            <Link href="/">Overview</Link>
+            <a href="#practice">Array Sketch</a>
             <a href="#tutor" onClick={() => setTutorTab("ai")}>
               AI Chat
             </a>
             <a href="#tutor" onClick={() => setTutorTab("socratic")}>
-              Graded Tutor
+              Graded Check
             </a>
           </nav>
           <button className="reset" onClick={reset}>
-            ↻ &nbsp; Start New Run
+            ↻ &nbsp; New Run
           </button>
         </div>
       </header>
-      <main>
-        <section className="instrument" aria-label="Binary search session">
-          <div className="intro">
-            <div>
-              <div className="eyebrow">
-                <span className="dot" /> Binary Search Lab · Gemini Coach
-              </div>
+
+      <main className="lab-main">
+        <section className="lab-bar" aria-label="Binary search session">
+          <div className="lab-bar-title">
+            <span className="eyebrow">
+              <span className="dot" />{" "}
+              {done ? "Run complete" : "Binary Search Studio"}
+            </span>
+            <div className="lab-heading-row">
               <h1>
                 Binary <em>Search</em>
               </h1>
-              <p>
-                Sketch pointers on the array, ask Gemini AI any question about
-                the problem, and verify your trace in three graded turns.
-              </p>
+              <span className="target-ticket">
+                TARGET <b>31</b>
+              </span>
             </div>
-            <SearchSignal />
           </div>
-          <div className="meter">
-            <span>
-              <i className="dot" /> {done ? "Run complete" : "Practice session"}
-            </span>
+          <div className="meter lab-meter">
             <span>
               Turns <b>{turns} / 3</b>
               <em>
@@ -190,10 +186,10 @@ export default function LabPage() {
               </em>
             </span>
             <span>
-              Graded Hints <b>{hints} / 2</b>
+              AI Hints <b>{aiHintsUsed} / 2</b>
             </span>
             <span>
-              AI Hints <b>{aiHintsUsed} / 2</b>
+              Graded Hints <b>{hints} / 2</b>
             </span>
             <span>
               Clarification{" "}
@@ -202,7 +198,7 @@ export default function LabPage() {
                   ? "Used"
                   : turns || done
                     ? "Closed"
-                    : "Available"}
+                    : "Ready"}
               </b>
             </span>
           </div>
@@ -213,17 +209,17 @@ export default function LabPage() {
             <b>Target 31</b>
             <span>[3, 8, 12, 17, 23, 31, 38, 42, 56]</span>
           </div>
+
           <section id="practice" className="panel practice">
             <div className="panel-heading">
               <div className="eyebrow">Range sketch</div>
-              <span className="target-ticket">
-                TARGET <b>31</b>
-              </span>
+              <span className="array-spec">0-indexed · length 9</span>
             </div>
-            <h2>Search the array</h2>
+            <h2>Locate 31 in the sorted array</h2>
             <p>
-              Locate <strong>31</strong> in this sorted array using binary
-              search.
+              Place <strong>Low</strong>, <strong>Mid</strong>, and{" "}
+              <strong>High</strong> pointers to map each bisection step before
+              recording or asking Gemini.
             </p>
             <RangeSketch
               key={runVersion}
@@ -259,61 +255,58 @@ export default function LabPage() {
               </div>
             </details>
             <details>
-              <summary>Concept card notes</summary>
+              <summary>Concept reference</summary>
               <p>
-                The array is sorted in ascending order with distinct values.
-                Start at its first and last indices. While low ≤ high, inspect
-                floor((low + high) / 2). If the value is too small, set low =
-                mid + 1. If too large, set high = mid − 1. Equality finds the
-                target. If low exceeds high, the target is absent.
+                Start with low = 0 and high = 8. While low ≤ high, compute
+                mid = floor((low + high) / 2). If arr[mid] &lt; target, set
+                low = mid + 1; if arr[mid] &gt; target, set high = mid − 1.
               </p>
               <p>
-                Each comparison eliminates roughly half the range. Iterative
-                search takes O(log n) time and O(1) auxiliary space.
+                Each comparison halves the remaining range — O(log n) time and
+                O(1) iterative space.
               </p>
             </details>
           </section>
 
           <section id="tutor" className="panel studio">
             <div className="studiohead">
-              <div className="avatar">
-                <Mark small />
-              </div>
-              <div>
-                <div className="eyebrow">
-                  {tutorTab === "ai" ? "Gemini AI Coach" : "Socratic mode"}
+              <div className="studiohead-brand">
+                <div className="avatar">
+                  <Mark small />
                 </div>
-                <h2>
-                  {tutorTab === "ai" ? "Midpoint AI Chat" : "Midpoint Tutor"}
-                </h2>
+                <div>
+                  <div className="eyebrow">
+                    {tutorTab === "ai" ? "Gemini Coach" : "3-Turn Evaluation"}
+                  </div>
+                  <h2>
+                    {tutorTab === "ai" ? "AI Chat" : "Graded Practice"}
+                  </h2>
+                </div>
               </div>
-              <span className="live">
-                <i className="dot" />
-                {tutorTab === "ai"
-                  ? "Gemini"
-                  : done
-                    ? "Complete"
-                    : "In session"}
-              </span>
-            </div>
-            <div className="studio-tabs" role="tablist" aria-label="Tutor mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tutorTab === "ai"}
-                onClick={() => setTutorTab("ai")}
+              <div
+                className="studio-tabs"
+                role="tablist"
+                aria-label="Tutor mode"
               >
-                <span aria-hidden="true">✦</span> AI Chat <small>Gemini</small>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tutorTab === "socratic"}
-                onClick={() => setTutorTab("socratic")}
-              >
-                Graded Practice <small>{turns}/3</small>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tutorTab === "ai"}
+                  onClick={() => setTutorTab("ai")}
+                >
+                  <span aria-hidden="true">✦</span> AI Chat
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tutorTab === "socratic"}
+                  onClick={() => setTutorTab("socratic")}
+                >
+                  Graded <small>{turns}/3</small>
+                </button>
+              </div>
             </div>
+
             <div hidden={tutorTab !== "ai"}>
               <AiChat
                 workspace={{
@@ -329,6 +322,7 @@ export default function LabPage() {
                 onSwitchToGraded={() => setTutorTab("socratic")}
               />
             </div>
+
             <div hidden={tutorTab !== "socratic"}>
               <div className="feed" ref={feed} role="log" aria-live="polite">
                 <div className="bubble">
