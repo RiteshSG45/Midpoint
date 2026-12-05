@@ -5,49 +5,83 @@ import { Mark } from "./Mark";
 const WORKFLOW_STEPS = [
   {
     num: "01",
-    tag: "Problem Input",
-    title: "Paste Any Problem Statement",
+    tag: "Primary Focus",
+    title: "Master Binary Search Visually",
     detail:
-      "Drop in any coding, DSA, math, or logic problem statement — or pick a sample like Binary Search, Two Sum, or Sliding Window.",
+      "Place Low, Mid, and High pointers directly on the sorted array, log comparisons in the Trace Notebook, and pass 6 JS tests.",
   },
   {
     num: "02",
-    tag: "AI Analyzer",
-    title: "Extract Pattern & Edge Cases",
+    tag: "Multi-Language",
+    title: "Pick Python, Java, C++ or Custom",
     detail:
-      "Midpoint AI analyzes your problem in seconds, surfacing the core algorithmic pattern, constraints, and tricky boundary cases.",
+      "Use the left sidebar to switch to Python, Java, C / C++, or paste any custom DSA/coding problem statement.",
   },
   {
     num: "03",
-    tag: "Progressive Hints",
-    title: "Unlock Hints 1 → 2 → 3",
+    tag: "AI Hint Engine",
+    title: "Unlock Hints Without Spoilers",
     detail:
-      "Reveal intuition, core mechanism, and edge-case hints step by step — never a full copy-paste solution spoiler.",
+      "Midpoint's in-house AI Analyzer detects patterns, constraints, and 3 progressive hints — never dumping full code.",
   },
   {
     num: "04",
     tag: "Attempt Check",
-    title: "Verify Your Own Approach",
+    title: "Debug Your Own Draft",
     detail:
-      "Draft your idea or partial code in the scratchpad and ask the Hint Coach to catch bugs and guide your next move.",
+      "Share your draft code or pointers. Our Hint Coach catches off-by-one, overflow, and complexity traps on the spot.",
+  },
+];
+
+const TRACK_CARDS = [
+  {
+    badge: "Core Focus",
+    title: "Binary Search Studio",
+    desc: "Tactile 9-cell pointer sketch, bisection motion replay, 3-turn grading, and isolated Web Worker JS tests.",
+    href: "/lab",
+    cta: "Open Binary Search",
+  },
+  {
+    badge: "Python",
+    title: "Python Problem Hints",
+    desc: "Rotated search, sliding windows, and dict lookups with floor-division (//) and deque guardrails.",
+    href: "/lab?track=python",
+    cta: "Explore Python",
+  },
+  {
+    badge: "Java",
+    title: "Java Problem Hints",
+    desc: "Peak search, ArrayDeque stacks, and BFS grids with overflow-safe midpoints and .equals() reminders.",
+    href: "/lab?track=java",
+    cta: "Explore Java",
+  },
+  {
+    badge: "C / C++",
+    title: "C & C++ Problem Hints",
+    desc: "Lower-bound binary search, two pointers, and DP with size_t underflow and vector reference hints.",
+    href: "/lab?track=cpp",
+    cta: "Explore C / C++",
   },
 ];
 
 const COMPARISON_ROWS = [
   {
-    aspect: "When you paste a problem",
-    passive: "Standard AI dumps the complete code immediately",
-    midpoint: "AI Analyzer identifies pattern, constraints, and 3 progressive hints",
+    aspect: "Primary mastery",
+    passive: "Memorize binary search code without feeling how bounds move",
+    midpoint:
+      "Sketch Low, Mid, High on the array and watch half the range vanish",
   },
   {
-    aspect: "While you think",
-    passive: "Passive reading hides off-by-one and edge-case blind spots",
-    midpoint: "Hint Coach inspects your own draft or pointers without spoiling",
+    aspect: "Other problem statements",
+    passive: "Generic AI dumps full Python/Java/C++ code immediately",
+    midpoint:
+      "Midpoint's own AI Analyzer gives 3 progressive hints + language gotchas",
   },
   {
-    aspect: "Long-term skill",
-    passive: "Copy-paste dependency that breaks in interviews",
-    midpoint: "Real algorithmic intuition built by solving each step yourself",
+    aspect: "Debugging attempts",
+    passive: "No feedback on subtle overflow, floor, or loop traps",
+    midpoint:
+      "Hint Coach inspects your draft and points out the exact bug with a hint",
   },
 ];
 
@@ -61,11 +95,12 @@ export default function HomePage() {
             Midpoint
           </Link>
           <nav className="workspace-nav" aria-label="Primary">
+            <a href="#tracks">Tracks</a>
             <a href="#how-it-works">How it works</a>
             <a href="#why-midpoint">Why Midpoint</a>
           </nav>
           <Link href="/lab" className="nav-cta">
-            Open AI Analyzer <span aria-hidden="true">→</span>
+            Open Studio <span aria-hidden="true">→</span>
           </Link>
         </div>
       </header>
@@ -74,43 +109,72 @@ export default function HomePage() {
         <section className="home-hero" aria-label="Introduction">
           <div className="home-hero-copy">
             <div className="eyebrow">
-              <span className="dot" /> Hint-First AI Problem Analyzer
+              <span className="dot" /> Binary Search Core · Multi-Language AI
+              Hints
             </div>
             <h1>
-              Solve Any Problem <em>one sharp hint at a time.</em>
+              Master Binary Search <em>&amp; solve any problem by hints.</em>
             </h1>
             <p className="home-lead">
-              Paste any Problem Statement into Midpoint. Instead of handing out
-              the full solution, our in-house AI Analyzer breaks down the
-              pattern, constraints, and progressive hints so you build real
-              problem-solving mastery.
+              Built around an interactive Binary Search studio — with a
+              dedicated multi-language sidebar for Python, Java, C / C++, and
+              custom problem statements powered by our own Hint-First AI
+              Analyzer.
             </p>
             <div className="hero-actions">
               <Link href="/lab" className="btn-hero-primary">
-                Launch AI Problem Analyzer <span aria-hidden="true">→</span>
+                Launch Binary Search &amp; AI Studio{" "}
+                <span aria-hidden="true">→</span>
               </Link>
-              <a href="#how-it-works" className="btn-hero-secondary">
-                How it works
+              <a href="#tracks" className="btn-hero-secondary">
+                Browse problem tracks
               </a>
             </div>
             <div className="hero-metrics" aria-label="Studio highlights">
               <div>
-                <b>Any Problem</b>
-                <span>DSA, logic &amp; coding prompts</span>
+                <b>Binary Search</b>
+                <span>Interactive pointer studio</span>
               </div>
               <div>
-                <b>3-Tier Hints</b>
-                <span>Intuition → Core → Edge</span>
+                <b>Python · Java · C++</b>
+                <span>Multi-language tracks</span>
               </div>
               <div>
-                <b>No Spoilers</b>
-                <span>Checks your own attempt</span>
+                <b>In-House AI</b>
+                <span>100% hints, zero spoilers</span>
               </div>
             </div>
           </div>
 
           <div className="home-hero-visual">
             <HeroMotion />
+          </div>
+        </section>
+
+        <section
+          id="tracks"
+          className="home-section"
+          aria-labelledby="tracks-heading"
+        >
+          <div className="section-head">
+            <div className="eyebrow">
+              <span className="dot" /> Studio Tracks
+            </div>
+            <h2 id="tracks-heading">
+              Start with <em>Binary Search</em>, or jump into any language track.
+            </h2>
+          </div>
+          <div className="tracks-grid">
+            {TRACK_CARDS.map((card) => (
+              <Link href={card.href} className="track-card" key={card.title}>
+                <span className="track-badge">{card.badge}</span>
+                <h3>{card.title}</h3>
+                <p>{card.desc}</p>
+                <span className="track-cta">
+                  {card.cta} <span aria-hidden="true">→</span>
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
 
@@ -124,7 +188,7 @@ export default function HomePage() {
               <span className="dot" /> How it works
             </div>
             <h2 id="how-heading">
-              Four deliberate stages from <em>problem statement</em> to mastery.
+              Four deliberate steps from <em>problem statement</em> to mastery.
             </h2>
           </div>
           <div className="steps-grid">
@@ -152,27 +216,26 @@ export default function HomePage() {
                 <span className="dot" /> Why this website was created
               </div>
               <h2 id="why-heading">
-                AI shouldn’t steal the <em>aha!</em> moment.
+                Hints build skill. <em>Spoilers steal it.</em>
               </h2>
               <p>
-                Generic AI chats make it effortless to get a full solution in
-                one click — and effortless to forget how it worked five minutes
-                later. Midpoint was built as a dedicated{" "}
-                <code>Hints-Only Analyzer</code>: you supply any problem
-                statement, unlock only as many hints as you need, and test your
-                own reasoning until you crack it.
+                Most coding platforms either throw you at a blank editor or let
+                an LLM hand out the full solution. Midpoint puts tactile{" "}
+                <code>Binary Search</code> intuition front and center, and
+                powers every Python, Java, C/C++, and custom problem with our
+                own Hint-First AI Analyzer.
               </p>
               <div className="why-pills">
-                <span>Zero full spoilers</span>
-                <span>Draft &amp; pointer inspection</span>
+                <span>Instant in-house AI</span>
+                <span>Language-specific hints</span>
                 <span>Zero login required</span>
               </div>
             </div>
 
             <div className="why-matrix">
               <div className="matrix-head">
-                <span>Generic AI Chat</span>
-                <span>Midpoint AI Analyzer</span>
+                <span>Typical Sites</span>
+                <span>Midpoint Studio</span>
               </div>
               {COMPARISON_ROWS.map((row) => (
                 <div className="matrix-row" key={row.aspect}>
@@ -187,17 +250,18 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="home-cta-banner" aria-label="Start analyzing">
+        <section className="home-cta-banner" aria-label="Enter studio">
           <div>
             <div className="eyebrow">
-              <span className="dot" /> Ready to think
+              <span className="dot" /> Ready to practice
             </div>
             <h2>
-              Paste your next problem statement and unlock <em>only the hints you need.</em>
+              Trace <em>Binary Search</em> or analyze any Python, Java, or C++
+              problem.
             </h2>
           </div>
           <Link href="/lab" className="btn-hero-primary">
-            Open AI Problem Analyzer <span aria-hidden="true">→</span>
+            Open Studio Workspace <span aria-hidden="true">→</span>
           </Link>
         </section>
 
@@ -206,9 +270,9 @@ export default function HomePage() {
             <Mark small /> Midpoint
           </span>
           <div className="footer-links">
+            <a href="#tracks">Tracks</a>
             <a href="#how-it-works">How it works</a>
-            <a href="#why-midpoint">Why Midpoint</a>
-            <Link href="/lab">AI Analyzer</Link>
+            <Link href="/lab">Studio</Link>
           </div>
           <small>Hints that teach — never full spoilers.</small>
         </footer>

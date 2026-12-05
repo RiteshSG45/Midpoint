@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   }
 
   const analysis = analysisSchema.parse(
-    analyzeProblemStatement(body.problemStatement),
+    analyzeProblemStatement(body.problemStatement, body.language),
   );
 
   return Response.json(

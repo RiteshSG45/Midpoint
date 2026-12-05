@@ -1,5 +1,7 @@
 import { card } from "./card";
 
+export type LanguageId = "general" | "python" | "java" | "cpp" | "javascript";
+
 export interface HintItem {
   level: 1 | 2 | 3;
   label: string;
@@ -9,10 +11,12 @@ export interface HintItem {
 export interface ProblemAnalysis {
   title: string;
   pattern: string;
+  language: LanguageId;
   difficulty: "Foundational" | "Intermediate" | "Advanced";
   summary: string;
   constraints: string[];
   edgeCases: string[];
+  languageTip: string;
   hints: HintItem[];
   guidingQuestions: string[];
 }
@@ -24,6 +28,7 @@ export interface ProblemSignals {
   complexityTarget: string | null;
   inputShape: string;
   properties: string[];
+  language: LanguageId;
 }
 
 interface PatternSpec {
@@ -34,7 +39,49 @@ interface PatternSpec {
   build: (statement: string, s: ProblemSignals) => ProblemAnalysis;
 }
 
-export function extractProblemSignals(statement: string): ProblemSignals {
+export function detectLanguage(
+  statement: string,
+  hinted?: LanguageId,
+): LanguageId {
+  if (hinted && hinted !== "general") return hinted;
+  if (/\b(?:python|bisect|dict|tuple|def\s+\w+|list\[)\b/i.test(statement))
+    return "python";
+  if (/\b(?:java|arraylist|hashmap|arraydeque|int\[\]|public\s+int)\b/i.test(statement))
+    return "java";
+  if (/\b(?:c\+\+|cpp|std::|vector<|unordered_map|size_t|nullptr|pointer\s*\*)\b/i.test(statement) || /\bin\s+c\b/i.test(statement))
+    return "cpp";
+  if (/\b(?:javascript|typescript|math\.floor)\b/i.test(statement))
+    return "javascript";
+  return "general";
+}
+
+function getLanguageTip(lang: LanguageId, pattern: string): string {
+  switch (lang) {
+    case "python":
+      return /Binary Search/i.test(pattern)
+        ? "Python tip: use integer floor division `//` (not `/`) when computing `mid`, and watch slice copies `nums[a:b]` which cost O(k) space."
+        : "Python tip: prefer `dict`/`set` for O(1) lookups and `collections.deque` (O(1) `popleft`) instead of `list.pop(0)` (O(n)).";
+    case "java":
+      return /Binary Search/i.test(pattern)
+        ? "Java tip: compute `low + (high - low) / 2` to avoid 32-bit `int` overflow, and use `.equals()` rather than `==` on boxed `Integer` or `String`."
+        : "Java tip: prefer `ArrayDeque` over legacy `Stack`, and remember `arr.length` vs `str.length()` vs `list.size()`.";
+    case "cpp":
+      return /Binary Search/i.test(pattern)
+        ? "C / C++ tip: use `low + (high - low) / 2` to avoid overflow, and beware `size_t` unsigned underflow if `mid == 0` and you compute `mid - 1`."
+        : "C / C++ tip: pass containers like `const vector<int>&` by reference to avoid accidental O(n) copies, and guard against `nullptr` before dereferencing.";
+    case "javascript":
+      return /Binary Search/i.test(pattern)
+        ? "JS tip: JavaScript numbers are floats — always wrap `(low + high) / 2` in `Math.floor(...)` (or `low + ((high - low) >> 1)`)."
+        : "JS tip: use `Map` / `Set` instead of plain objects when keys can be numbers or arbitrary strings.";
+    default:
+      return "Language tip: check integer division (floor vs float), 0-based bounds, and empty-input guards in your chosen language.";
+  }
+}
+
+export function extractProblemSignals(
+  statement: string,
+  preferredLanguage?: LanguageId,
+): ProblemSignals {
   const arrays: number[][] = [];
   const arrayMatches = statement.match(/\[(?:\s*-?\d+(?:\s*,\s*-?\d+)*\s*)\]/g) ?? [];
   for (const raw of arrayMatches.slice(0, 2)) {
@@ -105,6 +152,8 @@ export function extractProblemSignals(statement: string): ProblemSignals {
     .filter(([re]) => re.test(statement))
     .map(([, label]) => label);
 
+  const language = detectLanguage(statement, preferredLanguage);
+
   return {
     arrays,
     target,
@@ -112,6 +161,7 @@ export function extractProblemSignals(statement: string): ProblemSignals {
     complexityTarget,
     inputShape,
     properties,
+    language,
   };
 }
 
@@ -165,6 +215,7 @@ const PATTERNS: PatternSpec[] = [
       return {
         title: inferTitle(statement, "Binary Search on Sorted Space"),
         pattern: "Binary Search",
+        language: s.language,
         difficulty: "Foundational",
         summary: `Locate${targetNote} inside ${arrRef}${lenNote} by repeatedly halving the active search interval.`,
         constraints: [
@@ -181,6 +232,7 @@ const PATTERNS: PatternSpec[] = [
           `Target${s.target ? ` (${s.target})` : ""} sits at index 0, the last index, or is absent (-1)`,
           "Updating bounds with mid + 1 / mid - 1 instead of mid to avoid infinite loops",
         ],
+        languageTip: getLanguageTip(s.language, "Binary Search"),
         hints: [
           {
             level: 1,
@@ -225,6 +277,7 @@ const PATTERNS: PatternSpec[] = [
       return {
         title: inferTitle(statement, "Constant-Time Complement Lookup"),
         pattern: "Hash Map Lookup",
+        language: s.language,
         difficulty: "Foundational",
         summary: `Eliminate the nested O(n^2) scan by remembering values seen so far in ${varName} while scanning once.`,
         constraints: [
@@ -237,6 +290,7 @@ const PATTERNS: PatternSpec[] = [
           "Negative numbers or zero inside the array",
           "No valid pair exists in input",
         ],
+        languageTip: getLanguageTip(s.language, "Hash Map Lookup"),
         hints: [
           {
             level: 1,
@@ -280,6 +334,7 @@ const PATTERNS: PatternSpec[] = [
       return {
         title: inferTitle(statement, "Sliding Window Range Optimization"),
         pattern: "Sliding Window",
+        language: s.language,
         difficulty: "Intermediate",
         summary: `Maintain a dynamic contiguous window [left..right] over ${targetVar} instead of re-scanning every starting position.`,
         constraints: [
@@ -292,6 +347,7 @@ const PATTERNS: PatternSpec[] = [
           "All elements identical (window shrinks back to size 1)",
           "Entire input satisfies the condition (answer equals length)",
         ],
+        languageTip: getLanguageTip(s.language, "Sliding Window"),
         hints: [
           {
             level: 1,
@@ -328,9 +384,10 @@ const PATTERNS: PatternSpec[] = [
       [/\bnext greater|histogram|daily temperatures|rpn|postfix\b/i, 6],
       [/\bvalid\b/i, 2],
     ],
-    build: (statement) => ({
+    build: (statement, s) => ({
       title: inferTitle(statement, "LIFO Stack Structure"),
       pattern: "Stack (LIFO Matching)",
+      language: s.language,
       difficulty: "Foundational",
       summary:
         "Track the most recent unresolved element or opening symbol so it can be matched or resolved in Last-In, First-Out order.",
@@ -343,6 +400,7 @@ const PATTERNS: PatternSpec[] = [
         "Closing symbol encountered when the stack is already empty",
         "Leftover unmatched items remaining on the stack at the end",
       ],
+      languageTip: getLanguageTip(s.language, "Stack"),
       hints: [
         {
           level: 1,
@@ -378,9 +436,10 @@ const PATTERNS: PatternSpec[] = [
       [/\bmove zeroes|remove duplicates|in-?place\b/i, 4],
       [/\bsorted\b/i, 2],
     ],
-    build: (statement) => ({
+    build: (statement, s) => ({
       title: inferTitle(statement, "Converging / Fast-Slow Pointers"),
       pattern: "Two Pointers",
+      language: s.language,
       difficulty: "Intermediate",
       summary:
         "Coordinate two indices (opposite ends or slow/fast) to eliminate nested loops in O(n) or O(n log n) time and O(1) extra space.",
@@ -393,6 +452,7 @@ const PATTERNS: PatternSpec[] = [
         "Duplicate elements when skipping repeated pairs/triplets",
         "Pointer crossing condition (left < right vs left <= right)",
       ],
+      languageTip: getLanguageTip(s.language, "Two Pointers"),
       hints: [
         {
           level: 1,
@@ -425,9 +485,10 @@ const PATTERNS: PatternSpec[] = [
       [/\bintervals?|meeting rooms|non-overlapping|merge intervals\b/i, 6],
       [/\bjump game|greedy|maximum subarray|kadane\b/i, 6],
     ],
-    build: (statement) => ({
+    build: (statement, s) => ({
       title: inferTitle(statement, "Optimal Running State"),
       pattern: "Single-Pass State / Greedy",
+      language: s.language,
       difficulty: "Foundational",
       summary:
         "Track only the minimal summary of past elements needed to make the best local choice at the current step.",
@@ -440,6 +501,7 @@ const PATTERNS: PatternSpec[] = [
         "Strictly decreasing / unfavorable values (ensure default floor like 0)",
         "Touching boundary intervals (e.g. [1, 4] and [4, 5])",
       ],
+      languageTip: getLanguageTip(s.language, "Greedy"),
       hints: [
         {
           level: 1,
@@ -470,13 +532,15 @@ const PATTERNS: PatternSpec[] = [
     keywords: [
       [/\bdynamic programming|dp\b/i, 7],
       [/\bnumber of ways|how many ways|count ways\b/i, 6],
-      [/\bcoin change|knapsack|climb.*stairs|house robber|edit distance\b/i, 7],
+      [/\bcoin\s*change|coins?\b.*\bamount\b|\bminimum number of\b/i, 6],
+      [/\bknapsack|climb.*stairs|house robber|edit distance\b/i, 7],
       [/\blongest increasing|longest common subsequence\b/i, 6],
       [/\bminimum cost|maximum sum\b/i, 3],
     ],
-    build: (statement) => ({
+    build: (statement, s) => ({
       title: inferTitle(statement, "Overlapping Subproblem State"),
       pattern: "Dynamic Programming",
+      language: s.language,
       difficulty: "Intermediate",
       summary:
         "Break the problem into smaller subproblems whose answers can be cached and combined via a recurrence relation.",
@@ -489,6 +553,7 @@ const PATTERNS: PatternSpec[] = [
         "Impossible states (sentinel like Infinity or -1)",
         "Iteration direction (forward vs backward in 1D space-optimized DP)",
       ],
+      languageTip: getLanguageTip(s.language, "Dynamic Programming"),
       hints: [
         {
           level: 1,
@@ -523,7 +588,7 @@ const PATTERNS: PatternSpec[] = [
       [/\bislands?|connected components?|grid|matrix|tree|bst|root|graph|edges\b/i, 4],
       [/\bsubsets?|permutations?|combinations?|backtrack\b/i, 6],
     ],
-    build: (statement) => {
+    build: (statement, s) => {
       const isShortest = /\bshortest|minimum steps|level|nearest|bfs\b/i.test(statement);
       const isBacktrack = /\bsubsets?|permutations?|combinations?|backtrack\b/i.test(statement);
       const label = isBacktrack
@@ -534,6 +599,7 @@ const PATTERNS: PatternSpec[] = [
       return {
         title: inferTitle(statement, label),
         pattern: label,
+        language: s.language,
         difficulty: "Intermediate",
         summary: isBacktrack
           ? "Explore decision branches recursively, recording valid states and undoing each choice before trying the next."
@@ -551,6 +617,7 @@ const PATTERNS: PatternSpec[] = [
           "Disconnected components or unreachable targets",
           "Mutating/marking visited before pushing to queue to prevent duplicate visits",
         ],
+        languageTip: getLanguageTip(s.language, label),
         hints: [
           {
             level: 1,
@@ -593,6 +660,7 @@ function buildGeneralAnalysis(statement: string, s: ProblemSignals): ProblemAnal
   return {
     title: inferTitle(statement, "Custom Problem Analysis"),
     pattern: "Algorithmic Decomposition",
+    language: s.language,
     difficulty: "Intermediate",
     summary: `Decompose this ${s.inputShape} problem${idNote} by starting from a brute-force invariant and removing redundant work.`,
     constraints: [
@@ -606,6 +674,7 @@ function buildGeneralAnalysis(statement: string, s: ProblemSignals): ProblemAnal
       "All identical elements, negative values, or boundary values",
       "No valid answer / absent target handling",
     ],
+    languageTip: getLanguageTip(s.language, "General"),
     hints: [
       {
         level: 1,
@@ -631,9 +700,12 @@ function buildGeneralAnalysis(statement: string, s: ProblemSignals): ProblemAnal
   };
 }
 
-export function analyzeProblemStatement(statement: string): ProblemAnalysis {
+export function analyzeProblemStatement(
+  statement: string,
+  preferredLanguage?: LanguageId,
+): ProblemAnalysis {
   const trimmed = statement.trim();
-  const signals = extractProblemSignals(trimmed);
+  const signals = extractProblemSignals(trimmed, preferredLanguage);
 
   let best: PatternSpec | null = null;
   let bestScore = 0;
@@ -660,6 +732,7 @@ export interface HintCoachInput {
   chatMode: "guide" | "check";
   requestKind: "chat" | "hint" | "check";
   problemStatement?: string;
+  language?: LanguageId;
   analysis?: ProblemAnalysis | null;
   hintsUnlocked?: number;
   history?: { role: "user" | "assistant"; text: string }[];
@@ -727,9 +800,31 @@ function inspectAttempt(
     );
   }
 
-  if (/\(\s*low\s*\+\s*high\s*\)\s*\/\s*2/i.test(trimmed) && !/floor|>>|Math\.trunc|\/\//i.test(trimmed)) {
+  if (/\(\s*low\s*\+\s*high\s*\)\s*\/\s*2/i.test(trimmed)) {
+    if (analysis?.language === "python" && !/\/\//.test(trimmed)) {
+      findings.push(
+        `- **Python floor division**: In Python, \`/\` returns a float (\`4.0\`). Use \`//\` (\`(low + high) // 2\`) for integer indices.`,
+      );
+    } else if (analysis?.language === "java" || analysis?.language === "cpp") {
+      findings.push(
+        `- **Overflow-safe midpoint**: In ${analysis.language === "java" ? "Java" : "C / C++"}, \`(low + high) / 2\` can overflow 32-bit \`int\` for huge arrays. Prefer \`low + (high - low) / 2\`.`,
+      );
+    } else if (!/floor|>>|Math\.trunc|\/\//i.test(trimmed)) {
+      findings.push(
+        `- **Integer midpoint**: In JavaScript, \`(low + high) / 2\` can produce a \`.5\` decimal (like \`6.5\`). Remember to take the floor (\`Math.floor(...)\`).`,
+      );
+    }
+  }
+
+  if (/\bsize_t\b/.test(trimmed) && /\bmid\s*-\s*1\b/.test(trimmed)) {
     findings.push(
-      `- **Integer midpoint**: In JavaScript, \`(low + high) / 2\` can produce a \`.5\` decimal (like \`6.5\`). Remember to take the floor (\`Math.floor(...)\`).`,
+      `- **Unsigned underflow risk**: With \`size_t\`, computing \`high = mid - 1\` when \`mid == 0\` wraps around to \`SIZE_MAX\`! Use signed \`int\` / \`long\` or guard \`mid == 0\`.`,
+    );
+  }
+
+  if (/\.pop\(\s*0\s*\)/.test(trimmed)) {
+    findings.push(
+      `- **Queue performance**: \`list.pop(0)\` in Python shifts all elements in \`O(n)\` time. Use \`collections.deque.popleft()\` for \`O(1)\` queue pops.`,
     );
   }
 
@@ -776,7 +871,10 @@ export function generateHintReply(req: HintCoachInput): string {
   const msg = req.message.trim();
   const statement = req.problemStatement?.trim() || "";
   const analysis =
-    req.analysis ?? (statement.length >= 10 ? analyzeProblemStatement(statement) : null);
+    req.analysis ??
+    (statement.length >= 10
+      ? analyzeProblemStatement(statement, req.language)
+      : null);
   const hintsUsed = req.hintsUnlocked ?? 0;
 
   // 1. Refuse spoiler / full-code requests firmly and redirect to hints

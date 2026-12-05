@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   analyzeProblemStatement,
   generateHintReply,
+  type LanguageId,
   type ProblemAnalysis,
 } from "./hintEngine";
 
@@ -14,6 +15,9 @@ export const chatRequestSchema = z
     chatMode: z.enum(["guide", "check"]).default("guide"),
     requestKind: z.enum(["chat", "hint", "check"]).default("chat"),
     problemStatement: z.string().trim().max(8000).optional(),
+    language: z
+      .enum(["general", "python", "java", "cpp", "javascript"])
+      .optional(),
     analysisSummary: z.string().trim().max(3000).optional(),
     hintsUnlocked: z.number().int().min(0).max(3).default(0),
     history: z
@@ -69,13 +73,16 @@ export function runMidpointHintCoach(body: ChatRequest): {
 
   const statement = body.problemStatement?.trim() || "";
   const analysis =
-    statement.length >= 10 ? analyzeProblemStatement(statement) : null;
+    statement.length >= 10
+      ? analyzeProblemStatement(statement, body.language as LanguageId | undefined)
+      : null;
 
   const reply = generateHintReply({
     message: body.message,
     chatMode: body.chatMode,
     requestKind: effectiveKind,
     problemStatement: statement,
+    language: body.language,
     analysis,
     hintsUnlocked: body.hintsUnlocked,
     history: body.history,

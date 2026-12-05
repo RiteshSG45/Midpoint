@@ -2,8 +2,16 @@
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { trace } from "../../lib/card";
-import { SAMPLE_PROBLEMS, type ProblemAnalysis } from "../../lib/analyzer";
+import {
+  analyzeProblemStatement,
+  PROBLEM_LIBRARY,
+  type LanguageId,
+  type LibraryProblem,
+  type ProblemAnalysis,
+  type TrackId,
+} from "../../lib/analyzer";
 import { RangeSketch, type Sketch } from "../RangeSketch";
+import { SearchSignal } from "../SearchSignal";
 import { CodeLab } from "../CodeLab";
 import { TracePlayer } from "../TracePlayer";
 import { AiChat } from "../AiChat";
@@ -17,20 +25,61 @@ import {
   type Notebook,
 } from "../../lib/notebook";
 
+const checklist = [
+  "Set the initial low and high indices.",
+  "Identify each middle index and its value.",
+  "Explain how each comparison changes the bounds.",
+  "Give the index where the target is found.",
+  "Count the middle elements inspected.",
+];
+
+const BINARY_SEARCH_STATEMENT =
+  "Given a 0-indexed sorted array of distinct integers [3, 8, 12, 17, 23, 31, 38, 42, 56] and a target integer 31, find the index where 31 is located in O(log n) time and O(1) auxiliary space, or return -1 if it is absent.";
+
+const TRACK_FILTERS: { id: "all" | TrackId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "python", label: "Python" },
+  { id: "java", label: "Java" },
+  { id: "cpp", label: "C / C++" },
+  { id: "dsa", label: "DSA" },
+];
+
+const LANGUAGE_CHIPS: { id: LanguageId; label: string }[] = [
+  { id: "general", label: "Auto" },
+  { id: "python", label: "Python" },
+  { id: "java", label: "Java" },
+  { id: "cpp", label: "C / C++" },
+  { id: "javascript", label: "JavaScript" },
+];
+
 export default function LabPage() {
-  // AI Problem Analyzer state
-  const [problemStatement, setProblemStatement] = useState(
-    SAMPLE_PROBLEMS[0].statement,
+  // Sidebar navigation: primary Binary Search Studio OR any multi-language Problem Analyzer item
+  const [activeView, setActiveView] = useState<"binary-search" | "analyzer">(
+    "binary-search",
   );
-  const [analysis, setAnalysis] = useState<ProblemAnalysis | null>(null);
-  const [analysisModel, setAnalysisModel] = useState<string | null>(null);
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string>("custom");
+  const [trackFilter, setTrackFilter] = useState<"all" | TrackId>("all");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Problem Analyzer state (for Python / Java / C++ / Custom statements)
+  const [problemStatement, setProblemStatement] = useState(
+    PROBLEM_LIBRARY[0].statement,
+  );
+  const [preferredLang, setPreferredLang] = useState<LanguageId>("general");
+  const [analysis, setAnalysis] = useState<ProblemAnalysis>(() =>
+    analyzeProblemStatement(PROBLEM_LIBRARY[0].statement, "python"),
+  );
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeErr, setAnalyzeErr] = useState("");
-  const [hintsUnlocked, setHintsUnlocked] = useState(0);
+  const [hintsUnlocked, setHintsUnlocked] = useState(1);
   const [attemptText, setAttemptText] = useState("");
 
-  // Optional Binary Search Practice Lab state (for the built-in interactive exercise)
+  // Primary Binary Search Studio state
   const [tutorTab, setTutorTab] = useState<"ai" | "socratic">("ai");
+  const [bsHintsUnlocked, setBsHintsUnlocked] = useState(1);
+  const [bsAnalysis] = useState<ProblemAnalysis>(() =>
+    analyzeProblemStatement(BINARY_SEARCH_STATEMENT, "javascript"),
+  );
   const [state, setState] = useState<State | null>(null);
   const [sig, setSig] = useState<string | null>(null);
   const [value, edit] = useState("");
@@ -42,12 +91,41 @@ export default function LabPage() {
   const [book, setBook] = useState(newNotebook);
   const [submittedBook, setSubmittedBook] = useState<Notebook | null>(null);
   const [runVersion, setRunVersion] = useState(0);
+  const [checked, setChecked] = useState<string[]>([]);
   const [sketch, setSketch] = useState<Sketch>({
     Low: null,
     Mid: null,
     High: null,
   });
   const [codeDraft, setCodeDraft] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const track = params.get("track");
+    if (
+      track === "python" ||
+      track === "java" ||
+      track === "cpp" ||
+      track === "dsa"
+    ) {
+      const first = PROBLEM_LIBRARY.find((item) => item.track === track);
+      if (first) {
+        setTrackFilter(track);
+        setActiveView("analyzer");
+        setSelectedLibraryId(first.id);
+        setProblemStatement(first.statement);
+        setPreferredLang(first.language);
+        setAnalysis(analyzeProblemStatement(first.statement, first.language));
+        setHintsUnlocked(1);
+      }
+    } else if (track === "custom") {
+      setActiveView("analyzer");
+      setSelectedLibraryId("custom");
+      setProblemStatement("");
+      setPreferredLang("general");
+      setHintsUnlocked(0);
+    }
+  }, []);
 
   const emptyTail = book.rows.at(-1)?.every((cell) => cell === "");
   function recordRow(row: string[]) {
@@ -75,6 +153,34 @@ export default function LabPage() {
     if (done) assessment.current?.focus();
   }, [done]);
 
+  function openBinarySearchStudio() {
+    setActiveView("binary-search");
+    setSidebarOpen(false);
+  }
+
+  function openLibraryProblem(item: LibraryProblem) {
+    setActiveView("analyzer");
+    setSelectedLibraryId(item.id);
+    setProblemStatement(item.statement);
+    setPreferredLang(item.language);
+    setAnalysis(analyzeProblemStatement(item.statement, item.language));
+    setHintsUnlocked(1);
+    setAnalyzeErr("");
+    setAttemptText("");
+    setSidebarOpen(false);
+  }
+
+  function openCustomAnalyzer() {
+    setActiveView("analyzer");
+    setSelectedLibraryId("custom");
+    setProblemStatement("");
+    setPreferredLang("general");
+    setHintsUnlocked(0);
+    setAnalyzeErr("");
+    setAttemptText("");
+    setSidebarOpen(false);
+  }
+
   async function analyzeProblem(statementOverride?: string) {
     const text = (statementOverride ?? problemStatement).trim();
     if (text.length < 10 || analyzing) {
@@ -89,12 +195,14 @@ export default function LabPage() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ problemStatement: text }),
+        body: JSON.stringify({
+          problemStatement: text,
+          language: preferredLang === "general" ? undefined : preferredLang,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unable to analyze problem.");
       setAnalysis(data.analysis);
-      setAnalysisModel(data.model ?? null);
       setHintsUnlocked(1);
     } catch (e) {
       setAnalyzeErr(
@@ -105,26 +213,16 @@ export default function LabPage() {
     }
   }
 
-  function selectSample(statement: string) {
-    setProblemStatement(statement);
-    setAnalysis(null);
-    setHintsUnlocked(0);
-    setAnalyzeErr("");
-  }
-
-  function resetAll() {
+  function resetBinarySearch() {
     epoch.current++;
     setRunVersion((v) => v + 1);
+    setChecked([]);
     setMode("text");
     setBook(newNotebook());
     setSubmittedBook(null);
     setSketch({ Low: null, Mid: null, High: null });
     setCodeDraft("");
-    setAttemptText("");
-    setAnalysis(null);
-    setAnalysisModel(null);
-    setHintsUnlocked(0);
-    setAnalyzeErr("");
+    setBsHintsUnlocked(1);
     locked.current = false;
     setState(null);
     setSig(null);
@@ -133,6 +231,7 @@ export default function LabPage() {
     error("");
     setFallback(false);
     setFallbackTurns([]);
+    requestAnimationFrame(() => input.current?.focus());
   }
 
   async function send(show = false) {
@@ -178,12 +277,20 @@ export default function LabPage() {
     }
   }
 
-  const analysisSummary = analysis
-    ? `Title: ${analysis.title}\nPattern: ${analysis.pattern} (${analysis.difficulty})\nSummary: ${analysis.summary}\nConstraints: ${analysis.constraints.join("; ")}\nEdge cases: ${analysis.edgeCases.join("; ")}\nHints unlocked so far (${hintsUnlocked}/3): ${analysis.hints
-        .slice(0, hintsUnlocked)
-        .map((h) => `Hint ${h.level}: ${h.text}`)
-        .join(" | ")}`
-    : undefined;
+  const visibleProblems =
+    trackFilter === "all"
+      ? PROBLEM_LIBRARY
+      : PROBLEM_LIBRARY.filter((item) => item.track === trackFilter);
+
+  const analyzerSummaryText =
+    activeView === "binary-search"
+      ? `Title: ${bsAnalysis.title}\nPattern: ${bsAnalysis.pattern}\nSummary: ${bsAnalysis.summary}`
+      : `Title: ${analysis.title}\nPattern: ${analysis.pattern} (${analysis.language})\nSummary: ${analysis.summary}\nHints unlocked: ${hintsUnlocked}/3`;
+
+  const showAnalyzedDeck =
+    activeView === "analyzer" &&
+    (selectedLibraryId !== "custom" ||
+      (problemStatement.trim().length >= 10 && hintsUnlocked > 0));
 
   return (
     <>
@@ -195,539 +302,797 @@ export default function LabPage() {
           </Link>
           <nav className="workspace-nav" aria-label="Workspace">
             <Link href="/">Overview</Link>
-            <a href="#analyzer">Problem Analyzer</a>
-            <a href="#tutor" onClick={() => setTutorTab("ai")}>
-              Hint Coach
-            </a>
-            <a href="#tutor" onClick={() => setTutorTab("socratic")}>
-              Binary Search Lab
-            </a>
+            <button
+              type="button"
+              className={activeView === "binary-search" ? "is-active-nav" : ""}
+              onClick={openBinarySearchStudio}
+            >
+              Binary Search
+            </button>
+            <button
+              type="button"
+              className={activeView === "analyzer" ? "is-active-nav" : ""}
+              onClick={() => setActiveView("analyzer")}
+            >
+              Other Problems
+            </button>
           </nav>
-          <button className="reset" onClick={resetAll}>
-            ↻ &nbsp; New Problem
+          <button
+            type="button"
+            className="sidebar-mobile-toggle"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((v) => !v)}
+          >
+            {sidebarOpen ? "Close" : "Tracks"}
+          </button>
+          <button
+            className="reset"
+            onClick={
+              activeView === "binary-search"
+                ? resetBinarySearch
+                : openCustomAnalyzer
+            }
+          >
+            {activeView === "binary-search" ? "↻ New Run" : "＋ Custom"}
           </button>
         </div>
       </header>
 
-      <main className="lab-main">
-        <section className="lab-bar" aria-label="Analyzer telemetry">
-          <div className="lab-bar-title">
-            <span className="eyebrow">
-              <span className="dot" /> AI Problem Analyzer
-            </span>
-            <div className="lab-heading-row">
-              <h1>
-                {analysis ? analysis.title : "Hint-First Studio"}
-              </h1>
-              <span className="target-ticket">
-                {analysis ? analysis.pattern : "HINTS ONLY"}
-              </span>
-            </div>
+      <main className="studio-shell">
+        {/* LEFT SIDEBAR */}
+        <aside
+          className={"studio-sidebar " + (sidebarOpen ? "is-open" : "")}
+          aria-label="Problem tracks and Binary Search studio"
+        >
+          <div className="sidebar-group">
+            <span className="sidebar-kicker">PRIMARY FOCUS</span>
+            <button
+              type="button"
+              className={
+                "sidebar-hero-item " +
+                (activeView === "binary-search" ? "is-active" : "")
+              }
+              onClick={openBinarySearchStudio}
+            >
+              <div className="sidebar-item-top">
+                <span className="sidebar-live-dot" aria-hidden="true" />
+                <strong>Binary Search Studio</strong>
+                <small>Core</small>
+              </div>
+              <p>
+                Interactive array pointer sketch, trace notebook, 3-turn
+                verification &amp; JS Code Lab.
+              </p>
+            </button>
           </div>
-          <div className="meter lab-meter">
-            <span>
-              Hints Unlocked <b>{hintsUnlocked} / 3</b>
-              <em>
-                {[1, 2, 3].map((i) => (
-                  <i className={hintsUnlocked >= i ? "on" : ""} key={i} />
-                ))}
-              </em>
-            </span>
-            <span>
-              Policy <b>No Full Spoilers</b>
-            </span>
-            {analysis && (
-              <span>
-                Level <b>{analysis.difficulty}</b>
-              </span>
-            )}
-          </div>
-        </section>
 
-        <div className="work-column">
-          <section id="analyzer" className="panel practice analyzer-panel">
-            <div className="panel-heading">
-              <div className="eyebrow">Problem input</div>
-              <span className="array-spec">
-                {analysisModel ? `Analyzed · ${analysisModel}` : "Any DSA / Coding / Logic"}
-              </span>
+          <div className="sidebar-group">
+            <div className="sidebar-group-head">
+              <span className="sidebar-kicker">OTHER PROBLEM STATEMENTS</span>
+              <button
+                type="button"
+                className={
+                  "sidebar-custom-btn " +
+                  (activeView === "analyzer" && selectedLibraryId === "custom"
+                    ? "is-active"
+                    : "")
+                }
+                onClick={openCustomAnalyzer}
+              >
+                + Custom
+              </button>
             </div>
 
-            <div className="sample-pills" role="group" aria-label="Sample problems">
-              {SAMPLE_PROBLEMS.map((sample) => (
+            <div
+              className="track-pills"
+              role="group"
+              aria-label="Filter problems by language"
+            >
+              {TRACK_FILTERS.map((tf) => (
                 <button
-                  key={sample.id}
+                  key={tf.id}
                   type="button"
-                  className={
-                    "sample-pill " +
-                    (problemStatement.trim() === sample.statement.trim()
-                      ? "is-selected"
-                      : "")
-                  }
-                  onClick={() => selectSample(sample.statement)}
+                  aria-pressed={trackFilter === tf.id}
+                  onClick={() => setTrackFilter(tf.id)}
                 >
-                  {sample.label}
+                  {tf.label}
                 </button>
               ))}
             </div>
 
-            <label htmlFor="problem-statement" className="analyzer-label">
-              Paste or write your problem statement
-            </label>
-            <textarea
-              id="problem-statement"
-              className="problem-input"
-              rows={4}
-              maxLength={8000}
-              value={problemStatement}
-              placeholder="Paste any coding, algorithm, data structure, or logic problem statement here…"
-              onChange={(e) => setProblemStatement(e.target.value)}
-            />
-
-            <div className="analyzer-actions">
-              <button
-                type="button"
-                className="primary"
-                disabled={analyzing || problemStatement.trim().length < 10}
-                onClick={() => analyzeProblem()}
-              >
-                {analyzing ? "Analyzing Problem…" : "Analyze for Hints ✦"}
-              </button>
-              {analysis && (
-                <span className="analyzed-badge">
-                  Pattern: <b>{analysis.pattern}</b>
-                </span>
-              )}
+            <div className="sidebar-list">
+              {visibleProblems.map((item) => {
+                const isSelected =
+                  activeView === "analyzer" && selectedLibraryId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={
+                      "sidebar-item " + (isSelected ? "is-active" : "")
+                    }
+                    onClick={() => openLibraryProblem(item)}
+                  >
+                    <strong>{item.label}</strong>
+                    <small>{item.tag}</small>
+                  </button>
+                );
+              })}
             </div>
+          </div>
+        </aside>
 
-            {analyzeErr && (
-              <div role="alert" className="warn analyzer-warn">
-                {analyzeErr}
-              </div>
-            )}
+        {/* RIGHT CONTENT SHOWCASE */}
+        <section
+          className="studio-showcase"
+          key={
+            activeView === "binary-search"
+              ? "view-bs"
+              : `view-analyzer-${selectedLibraryId}`
+          }
+          aria-label="Active workspace showcase"
+        >
+          {activeView === "binary-search" ? (
+            <>
+              <section className="lab-bar lab-bar-showcase">
+                <div className="lab-bar-title">
+                  <span className="eyebrow">
+                    <span className="dot" /> Primary Focus · Binary Search
+                  </span>
+                  <div className="lab-heading-row">
+                    <h1>
+                      Binary <em>Search</em> Studio
+                    </h1>
+                    <span className="target-ticket">
+                      TARGET <b>31</b>
+                    </span>
+                  </div>
+                </div>
+                <div className="showcase-signal-wrap">
+                  <SearchSignal />
+                </div>
+                <div className="meter lab-meter">
+                  <span>
+                    Turns <b>{turns} / 3</b>
+                    <em>
+                      {[1, 2, 3].map((i) => (
+                        <i className={turns >= i ? "on" : ""} key={i} />
+                      ))}
+                    </em>
+                  </span>
+                  <span>
+                    Hints <b>{hints} / 2</b>
+                  </span>
+                  <span>
+                    Clarification{" "}
+                    <b>
+                      {state?.clarificationUsed
+                        ? "Used"
+                        : turns || done
+                          ? "Closed"
+                          : "Ready"}
+                    </b>
+                  </span>
+                </div>
+              </section>
 
-            {analysis ? (
-              <div className="analysis-deck">
-                <p className="analysis-summary">{analysis.summary}</p>
+              <div className="work-column">
+                <div className="mobile-ref">
+                  <b>Target 31</b>
+                  <span>[3, 8, 12, 17, 23, 31, 38, 42, 56]</span>
+                </div>
 
-                <div className="hint-deck">
-                  <div className="hint-deck-head">
-                    <span>Progressive Hint Deck</span>
-                    {hintsUnlocked < 3 && (
+                <section id="practice" className="panel practice">
+                  <div className="panel-heading">
+                    <div className="eyebrow">Range sketch</div>
+                    <span className="array-spec">0-indexed · length 9</span>
+                  </div>
+                  <h2>Locate 31 in the sorted array</h2>
+                  <p>
+                    Place <strong>Low</strong>, <strong>Mid</strong>, and{" "}
+                    <strong>High</strong> pointers to map each bisection step
+                    before recording or asking Midpoint AI for a hint.
+                  </p>
+                  <RangeSketch
+                    key={runVersion}
+                    disabled={done || busy}
+                    room={Boolean(emptyTail) || book.rows.length < 9}
+                    onRecord={recordRow}
+                    onChange={setSketch}
+                  />
+                  <details>
+                    <summary>
+                      Explanation checklist{" "}
+                      <small>
+                        {checked.length} / {checklist.length}
+                      </small>
+                    </summary>
+                    <div className="review-checks">
+                      {checklist.map((v) => (
+                        <label key={v}>
+                          <input
+                            type="checkbox"
+                            checked={checked.includes(v)}
+                            onChange={() =>
+                              setChecked((c) =>
+                                c.includes(v)
+                                  ? c.filter((x) => x !== v)
+                                  : [...c, v],
+                              )
+                            }
+                          />
+                          {v}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                  <details>
+                    <summary>Concept reference</summary>
+                    <p>
+                      Start with low = 0 and high = 8. While low ≤ high, compute
+                      mid = floor((low + high) / 2). If arr[mid] &lt; target,
+                      set low = mid + 1; if arr[mid] &gt; target, set high =
+                      mid − 1.
+                    </p>
+                    <p>
+                      Each comparison halves the remaining range — O(log n) time
+                      and O(1) iterative space.
+                    </p>
+                  </details>
+                </section>
+
+                <section id="tutor" className="panel studio">
+                  <div className="studiohead">
+                    <div className="studiohead-brand">
+                      <div className="avatar">
+                        <Mark small />
+                      </div>
+                      <div>
+                        <div className="eyebrow">
+                          {tutorTab === "ai"
+                            ? "Midpoint Hint Engine"
+                            : "3-Turn Evaluation"}
+                        </div>
+                        <h2>
+                          {tutorTab === "ai"
+                            ? "AI Hint Coach"
+                            : "Graded Practice"}
+                        </h2>
+                      </div>
+                    </div>
+                    <div
+                      className="studio-tabs"
+                      role="tablist"
+                      aria-label="Tutor mode"
+                    >
                       <button
                         type="button"
-                        className="unlock-hint-btn"
-                        onClick={() =>
-                          setHintsUnlocked((h) => Math.min(3, h + 1))
-                        }
+                        role="tab"
+                        aria-selected={tutorTab === "ai"}
+                        onClick={() => setTutorTab("ai")}
                       >
-                        Reveal Hint {hintsUnlocked + 1} / 3 →
+                        <span aria-hidden="true">✦</span> AI Hints
                       </button>
-                    )}
-                  </div>
-                  {analysis.hints.map((hint) => {
-                    const unlocked = hint.level <= hintsUnlocked;
-                    return (
-                      <article
-                        key={hint.level}
-                        className={
-                          "hint-card " + (unlocked ? "is-open" : "is-locked")
-                        }
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={tutorTab === "socratic"}
+                        onClick={() => setTutorTab("socratic")}
                       >
-                        <div className="hint-card-top">
-                          <span className="hint-badge">Hint 0{hint.level}</span>
-                          <strong>{hint.label}</strong>
-                          {!unlocked && (
+                        Graded <small>{turns}/3</small>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div hidden={tutorTab !== "ai"}>
+                    <AiChat
+                      problemStatement={BINARY_SEARCH_STATEMENT}
+                      problemTitle="Binary Search (Target 31)"
+                      language="javascript"
+                      analysisSummary={analyzerSummaryText}
+                      hintsUnlocked={bsHintsUnlocked}
+                      workspace={{
+                        pointers: sketch,
+                        notebook: book,
+                        socraticTurns: turns,
+                        hintsUsed: hints,
+                        done,
+                        codeLabSource: codeDraft || undefined,
+                      }}
+                    />
+                  </div>
+
+                  <div hidden={tutorTab !== "socratic"}>
+                    <div
+                      className="feed"
+                      ref={feed}
+                      role="log"
+                      aria-live="polite"
+                    >
+                      <div className="bubble">
+                        <label>Midpoint</label>
+                        <p>
+                          How would you find <strong>31</strong> in{" "}
+                          <code>[3, 8, 12, 17, 23, 31, 38, 42, 56]</code>? Talk
+                          me through your search, one decision at a time.
+                        </p>
+                      </div>
+                      {state?.messages.map((m, i) => (
+                        <div className={"bubble " + m.role} key={i}>
+                          <label>{m.badge}</label>
+                          {m.personalized && (
+                            <small className="gemini-tag">Midpoint AI</small>
+                          )}
+                          {m.role === "tutor" &&
+                            fallbackTurns.includes(Math.floor(i / 2) + 1) && (
+                              <small className="fallback-tag">
+                                Local mode
+                              </small>
+                            )}
+                          <p>{m.text}</p>
+                        </div>
+                      ))}
+                      {busy && (
+                        <p className="thinking" role="status">
+                          <span aria-hidden="true">
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                          Reviewing your explanation…
+                        </p>
+                      )}
+                    </div>
+                    {fallback && (
+                      <div className="warn">
+                        Local deterministic verification active
+                      </div>
+                    )}
+                    {err && (
+                      <div role="alert" className="warn">
+                        {err}
+                      </div>
+                    )}
+                    <div className="dock">
+                      <div
+                        className="composer-modes"
+                        role="group"
+                        aria-label="Response format"
+                      >
+                        <button
+                          aria-pressed={mode === "text"}
+                          disabled={busy || done}
+                          onClick={() => setMode("text")}
+                        >
+                          Written response
+                        </button>
+                        <button
+                          aria-pressed={mode === "trace"}
+                          disabled={busy || done}
+                          onClick={() => setMode("trace")}
+                        >
+                          Trace notebook
+                        </button>
+                      </div>
+                      {mode === "trace" ? (
+                        <TraceNotebook
+                          book={book}
+                          change={setBook}
+                          disabled={done || busy}
+                        />
+                      ) : (
+                        <>
+                          <label htmlFor="explain">Your response</label>
+                          <textarea
+                            id="explain"
+                            ref={input}
+                            maxLength={4096}
+                            value={value}
+                            disabled={done || busy}
+                            placeholder={
+                              done
+                                ? "This run is complete."
+                                : "Explain your reasoning…"
+                            }
+                            onChange={(e) => edit(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                !e.shiftKey &&
+                                !e.nativeEvent.isComposing
+                              ) {
+                                e.preventDefault();
+                                send();
+                              }
+                            }}
+                          />
+                        </>
+                      )}
+                      <div className="sendrow">
+                        <small>
+                          {mode === "trace"
+                            ? "Send your table as one turn"
+                            : "Shift + Enter for a new line"}
+                        </small>
+                        <button
+                          disabled={done || busy}
+                          className="primary"
+                          onClick={() => send()}
+                        >
+                          Send <span>↗</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="solutionrow">
+                      <button
+                        disabled={done || busy}
+                        onClick={() => send(true)}
+                      >
+                        Show Solution ↗
+                      </button>
+                      <small>Ends this run</small>
+                      <button
+                        type="button"
+                        className="ask-ai-link"
+                        onClick={() => setTutorTab("ai")}
+                      >
+                        Ask AI Hints ✦
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                {done && state && (
+                  <section
+                    className="panel assessment"
+                    aria-label="Run assessment"
+                  >
+                    <div className="eyebrow">Run assessment</div>
+                    <h2
+                      ref={assessment}
+                      tabIndex={-1}
+                      className={
+                        state.solutionRevealed ? "sky" : hints ? "amber" : "mint"
+                      }
+                    >
+                      {state.label}
+                    </h2>
+                    <p>{state.evidenceExplanation}</p>
+                    <aside className="next-step">
+                      <h3>Recommended next step</h3>
+                      <p>{state.nextStep}</p>
+                    </aside>
+                    {submittedBook && (
+                      <div className="trace-review">
+                        <h3>Your last submitted trace</h3>
+                        {notebookDifferences(submittedBook).length ? (
+                          <ul>
+                            {notebookDifferences(submittedBook).map((d) => (
+                              <li key={d}>{d}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>
+                            All bounds, middle indices, values and final results
+                            match the reference.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {!state.solutionRevealed && (
+                      <details>
+                        <summary>Replay the verified search</summary>
+                        <TracePlayer />
+                      </details>
+                    )}
+                    {state.solutionRevealed && (
+                      <>
+                        <h3>Worked solution</h3>
+                        <TracePlayer />
+                        <div className="tablewrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                {[
+                                  "Step",
+                                  "Low",
+                                  "High",
+                                  "Mid",
+                                  "Value",
+                                  "Decision",
+                                ].map((x) => (
+                                  <th key={x}>{x}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {trace.map((r, i) => (
+                                <tr key={i}>
+                                  <td>{i + 1}</td>
+                                  {r.map((c, j) => (
+                                    <td key={j}>{c}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                    <CodeLab key={runVersion} onSourceChange={setCodeDraft} />
+                    <button
+                      className="primary full"
+                      onClick={resetBinarySearch}
+                    >
+                      Start New Run ↻
+                    </button>
+                  </section>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <section className="lab-bar">
+                <div className="lab-bar-title">
+                  <span className="eyebrow">
+                    <span className="dot" /> Multi-Language AI Problem Analyzer
+                  </span>
+                  <div className="lab-heading-row">
+                    <h1>
+                      {showAnalyzedDeck
+                        ? analysis.title
+                        : "Custom Problem Analyzer"}
+                    </h1>
+                    <span className="target-ticket">
+                      {showAnalyzedDeck ? analysis.pattern : "HINTS ONLY"}
+                    </span>
+                  </div>
+                </div>
+                <div className="meter lab-meter">
+                  <span>
+                    Hints Unlocked <b>{hintsUnlocked} / 3</b>
+                    <em>
+                      {[1, 2, 3].map((i) => (
+                        <i className={hintsUnlocked >= i ? "on" : ""} key={i} />
+                      ))}
+                    </em>
+                  </span>
+                  {showAnalyzedDeck && (
+                    <span>
+                      Language{" "}
+                      <b className="lang-cap">{analysis.language}</b>
+                    </span>
+                  )}
+                  <span>
+                    Policy <b>No Spoilers</b>
+                  </span>
+                </div>
+              </section>
+
+              <div className="work-column">
+                <section id="analyzer" className="panel practice analyzer-panel">
+                  <div className="panel-heading">
+                    <div className="eyebrow">Problem statement</div>
+                    <div
+                      className="lang-chips"
+                      role="group"
+                      aria-label="Language focus"
+                    >
+                      {LANGUAGE_CHIPS.map((lc) => (
+                        <button
+                          key={lc.id}
+                          type="button"
+                          aria-pressed={preferredLang === lc.id}
+                          onClick={() => setPreferredLang(lc.id)}
+                        >
+                          {lc.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <textarea
+                    id="problem-statement"
+                    className="problem-input"
+                    rows={4}
+                    maxLength={8000}
+                    value={problemStatement}
+                    placeholder="Paste any Python, Java, C/C++, JavaScript, SQL, or DSA problem statement here…"
+                    onChange={(e) => setProblemStatement(e.target.value)}
+                  />
+
+                  <div className="analyzer-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={
+                        analyzing || problemStatement.trim().length < 10
+                      }
+                      onClick={() => analyzeProblem()}
+                    >
+                      {analyzing ? "Analyzing…" : "Analyze for Hints ✦"}
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-clear"
+                      onClick={openBinarySearchStudio}
+                    >
+                      ← Back to Binary Search Studio
+                    </button>
+                  </div>
+
+                  {analyzeErr && (
+                    <div role="alert" className="warn analyzer-warn">
+                      {analyzeErr}
+                    </div>
+                  )}
+
+                  {showAnalyzedDeck ? (
+                    <div className="analysis-deck">
+                      <p className="analysis-summary">{analysis.summary}</p>
+                      <div className="lang-tip-box">
+                        <strong>Language Guardrail</strong>
+                        <span>
+                          {analysis.languageTip
+                            .split(/(`[^`]+`)/g)
+                            .map((part, idx) =>
+                              part.startsWith("`") && part.endsWith("`") ? (
+                                <code key={idx}>{part.slice(1, -1)}</code>
+                              ) : (
+                                part
+                              ),
+                            )}
+                        </span>
+                      </div>
+
+                      <div className="hint-deck">
+                        <div className="hint-deck-head">
+                          <span>Progressive Hint Deck</span>
+                          {hintsUnlocked < 3 && (
                             <button
                               type="button"
-                              className="hint-reveal-inline"
-                              onClick={() => setHintsUnlocked(hint.level)}
+                              className="unlock-hint-btn"
+                              onClick={() =>
+                                setHintsUnlocked((h) => Math.min(3, h + 1))
+                              }
                             >
-                              Unlock
+                              Reveal Hint {hintsUnlocked + 1} / 3 →
                             </button>
                           )}
                         </div>
-                        <p>
-                          {unlocked
-                            ? hint.text
-                            : "Locked — try thinking from the previous hint first, or click Unlock when ready."}
-                        </p>
-                      </article>
-                    );
-                  })}
-                </div>
+                        {analysis.hints.map((hint) => {
+                          const unlocked = hint.level <= hintsUnlocked;
+                          return (
+                            <article
+                              key={hint.level}
+                              className={
+                                "hint-card " +
+                                (unlocked ? "is-open" : "is-locked")
+                              }
+                            >
+                              <div className="hint-card-top">
+                                <span className="hint-badge">
+                                  Hint 0{hint.level}
+                                </span>
+                                <strong>{hint.label}</strong>
+                                {!unlocked && (
+                                  <button
+                                    type="button"
+                                    className="hint-reveal-inline"
+                                    onClick={() => setHintsUnlocked(hint.level)}
+                                  >
+                                    Unlock
+                                  </button>
+                                )}
+                              </div>
+                              <p>
+                                {unlocked
+                                  ? hint.text
+                                  : "Locked — try thinking from the previous hint first, or click Unlock when ready."}
+                              </p>
+                            </article>
+                          );
+                        })}
+                      </div>
 
-                <details>
-                  <summary>
-                    Constraints &amp; Edge Cases{" "}
-                    <small>
-                      {analysis.constraints.length + analysis.edgeCases.length}
-                    </small>
-                  </summary>
-                  <div className="analysis-lists">
-                    <div>
-                      <h4>Constraints &amp; Invariants</h4>
-                      <ul>
-                        {analysis.constraints.map((c) => (
-                          <li key={c}>{c}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>Edge Cases to Test</h4>
-                      <ul>
-                        {analysis.edgeCases.map((e) => (
-                          <li key={e}>{e}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </details>
+                      <details>
+                        <summary>
+                          Constraints &amp; Edge Cases{" "}
+                          <small>
+                            {analysis.constraints.length +
+                              analysis.edgeCases.length}
+                          </small>
+                        </summary>
+                        <div className="analysis-lists">
+                          <div>
+                            <h4>Constraints</h4>
+                            <ul>
+                              {analysis.constraints.map((c) => (
+                                <li key={c}>{c}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h4>Edge Cases</h4>
+                            <ul>
+                              {analysis.edgeCases.map((e) => (
+                                <li key={e}>{e}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </details>
 
-                <details>
-                  <summary>
-                    Guiding Questions{" "}
-                    <small>{analysis.guidingQuestions.length}</small>
-                  </summary>
-                  <ul className="guiding-list">
-                    {analysis.guidingQuestions.map((q) => (
-                      <li key={q}>{q}</li>
-                    ))}
-                  </ul>
-                </details>
-              </div>
-            ) : (
-              <div className="analysis-placeholder">
-                Click <strong>Analyze for Hints ✦</strong> to extract the
-                pattern, constraints, edge cases, and 3 progressive hints —
-                with zero solution spoilers.
-              </div>
-            )}
-
-            <details>
-              <summary>
-                Your Attempt / Scratchpad{" "}
-                <small>{attemptText.trim() ? "Draft saved" : "Optional"}</small>
-              </summary>
-              <textarea
-                className="attempt-input"
-                rows={4}
-                maxLength={6000}
-                value={attemptText}
-                placeholder="Write your idea, dry run, or partial code here so the AI Hint Coach can inspect it and guide you…"
-                onChange={(e) => setAttemptText(e.target.value)}
-              />
-            </details>
-
-            {problemStatement.includes("31") && (
-              <details>
-                <summary>Binary Search Visual Pointer Sketch</summary>
-                <RangeSketch
-                  key={runVersion}
-                  disabled={done || busy}
-                  room={Boolean(emptyTail) || book.rows.length < 9}
-                  onRecord={recordRow}
-                  onChange={setSketch}
-                />
-              </details>
-            )}
-          </section>
-
-          <section id="tutor" className="panel studio">
-            <div className="studiohead">
-              <div className="studiohead-brand">
-                <div className="avatar">
-                  <Mark small />
-                </div>
-                <div>
-                  <div className="eyebrow">
-                    {tutorTab === "ai"
-                      ? "Midpoint Hint Engine"
-                      : "Binary Search Check"}
-                  </div>
-                  <h2>
-                    {tutorTab === "ai" ? "AI Hint Coach" : "Graded Practice"}
-                  </h2>
-                </div>
-              </div>
-              <div
-                className="studio-tabs"
-                role="tablist"
-                aria-label="Tutor mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tutorTab === "ai"}
-                  onClick={() => setTutorTab("ai")}
-                >
-                  <span aria-hidden="true">✦</span> AI Hints
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tutorTab === "socratic"}
-                  onClick={() => setTutorTab("socratic")}
-                >
-                  BS Lab <small>{turns}/3</small>
-                </button>
-              </div>
-            </div>
-
-            <div hidden={tutorTab !== "ai"}>
-              <AiChat
-                problemStatement={problemStatement}
-                problemTitle={analysis?.title}
-                analysisSummary={analysisSummary}
-                hintsUnlocked={hintsUnlocked}
-                workspace={{
-                  attempt: attemptText || undefined,
-                  pointers: sketch,
-                  notebook: book,
-                  socraticTurns: turns,
-                  hintsUsed: hints,
-                  done,
-                  codeLabSource: codeDraft || undefined,
-                }}
-              />
-            </div>
-
-            <div hidden={tutorTab !== "socratic"}>
-              <div className="feed" ref={feed} role="log" aria-live="polite">
-                <div className="bubble">
-                  <label>Midpoint</label>
-                  <p>
-                    How would you find <strong>31</strong> in{" "}
-                    <code>[3, 8, 12, 17, 23, 31, 38, 42, 56]</code>? Talk me
-                    through your search, one decision at a time.
-                  </p>
-                </div>
-                {state?.messages.map((m, i) => (
-                  <div className={"bubble " + m.role} key={i}>
-                    <label>{m.badge}</label>
-                    {m.personalized && (
-                      <small className="gemini-tag">Midpoint AI</small>
-                    )}
-                    {m.role === "tutor" &&
-                      fallbackTurns.includes(Math.floor(i / 2) + 1) && (
-                        <small className="fallback-tag">Fallback mode</small>
-                      )}
-                    <p>{m.text}</p>
-                  </div>
-                ))}
-                {busy && (
-                  <p className="thinking" role="status">
-                    <span aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    Reviewing your explanation…
-                  </p>
-                )}
-              </div>
-              {fallback && (
-                <div className="warn">
-                  Fallback Mode — AI provider temporarily unavailable
-                </div>
-              )}
-              {err && (
-                <div role="alert" className="warn">
-                  {err}
-                </div>
-              )}
-              <div className="dock">
-                <div
-                  className="composer-modes"
-                  role="group"
-                  aria-label="Response format"
-                >
-                  <button
-                    aria-pressed={mode === "text"}
-                    disabled={busy || done}
-                    onClick={() => setMode("text")}
-                  >
-                    Written response
-                  </button>
-                  <button
-                    aria-pressed={mode === "trace"}
-                    disabled={busy || done}
-                    onClick={() => setMode("trace")}
-                  >
-                    Trace notebook
-                  </button>
-                </div>
-                {mode === "trace" ? (
-                  <TraceNotebook
-                    book={book}
-                    change={setBook}
-                    disabled={done || busy}
-                  />
-                ) : (
-                  <>
-                    <label htmlFor="explain">Your response</label>
-                    <textarea
-                      id="explain"
-                      ref={input}
-                      maxLength={4096}
-                      value={value}
-                      disabled={done || busy}
-                      placeholder={
-                        done
-                          ? "This run is complete."
-                          : "Explain your reasoning…"
-                      }
-                      onChange={(e) => edit(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (
-                          e.key === "Enter" &&
-                          !e.shiftKey &&
-                          !e.nativeEvent.isComposing
-                        ) {
-                          e.preventDefault();
-                          send();
-                        }
-                      }}
-                    />
-                  </>
-                )}
-                <div className="sendrow">
-                  <small>
-                    {mode === "trace"
-                      ? "Send your table as one turn"
-                      : "Shift + Enter for a new line"}
-                  </small>
-                  <button
-                    disabled={done || busy}
-                    className="primary"
-                    onClick={() => send()}
-                  >
-                    Send <span>↗</span>
-                  </button>
-                </div>
-              </div>
-              <div className="solutionrow">
-                <button disabled={done || busy} onClick={() => send(true)}>
-                  Show Solution ↗
-                </button>
-                <small>Ends this run</small>
-                <button
-                  type="button"
-                  className="ask-ai-link"
-                  onClick={() => setTutorTab("ai")}
-                >
-                  Ask AI Hints ✦
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {done && state && (
-            <section className="panel assessment" aria-label="Run assessment">
-              <div className="eyebrow">Run assessment</div>
-              <h2
-                ref={assessment}
-                tabIndex={-1}
-                className={
-                  state.solutionRevealed ? "sky" : hints ? "amber" : "mint"
-                }
-              >
-                {state.label}
-              </h2>
-              <p>{state.evidenceExplanation}</p>
-              {state.review?.length > 0 && (
-                <div className="ai-review">
-                  <h3>Gemini reasoning review</h3>
-                  {state.review.map((item) => (
-                    <article key={item.checkpoint}>
-                      <strong>{item.checkpoint}</strong>
-                      <span
-                        className={
-                          item.status === "Demonstrated" ? "mint" : "amber"
-                        }
-                      >
-                        {item.status}
-                      </span>
-                      <blockquote>{item.quote}</blockquote>
-                      <p>{item.observation}</p>
-                    </article>
-                  ))}
-                </div>
-              )}
-              <aside className="next-step">
-                <h3>Recommended next step</h3>
-                <p>{state.nextStep}</p>
-              </aside>
-              {submittedBook && (
-                <div className="trace-review">
-                  <h3>Your last submitted trace</h3>
-                  {notebookDifferences(submittedBook).length ? (
-                    <ul>
-                      {notebookDifferences(submittedBook).map((d) => (
-                        <li key={d}>{d}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>
-                      All bounds, middle indices, values and final results match
-                      the reference.
-                    </p>
-                  )}
-                </div>
-              )}
-              {!state.solutionRevealed && (
-                <details>
-                  <summary>Replay the verified search</summary>
-                  <TracePlayer />
-                </details>
-              )}
-              {state.solutionRevealed && (
-                <>
-                  <h3>Worked solution</h3>
-                  <TracePlayer />
-                  <div className="tablewrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          {[
-                            "Step",
-                            "Low",
-                            "High",
-                            "Mid",
-                            "Value",
-                            "Decision",
-                          ].map((x) => (
-                            <th key={x}>{x}</th>
+                      <details>
+                        <summary>
+                          Guiding Questions{" "}
+                          <small>{analysis.guidingQuestions.length}</small>
+                        </summary>
+                        <ul className="guiding-list">
+                          {analysis.guidingQuestions.map((q) => (
+                            <li key={q}>{q}</li>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {trace.map((r, i) => (
-                          <tr key={i}>
-                            <td>{i + 1}</td>
-                            {r.map((c, j) => (
-                              <td key={j}>{c}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </ul>
+                      </details>
+                    </div>
+                  ) : (
+                    <div className="analysis-placeholder">
+                      Paste any problem statement above, choose a language focus
+                      (Python, Java, C / C++, or Auto), and click{" "}
+                      <strong>Analyze for Hints ✦</strong>.
+                    </div>
+                  )}
+
+                  <details>
+                    <summary>
+                      Your Attempt / Code Draft{" "}
+                      <small>
+                        {attemptText.trim() ? "Draft attached" : "Optional"}
+                      </small>
+                    </summary>
+                    <textarea
+                      className="attempt-input"
+                      rows={4}
+                      maxLength={6000}
+                      value={attemptText}
+                      placeholder="Write your Python, Java, C++, or pseudocode attempt here so the Hint Coach can inspect it for bugs…"
+                      onChange={(e) => setAttemptText(e.target.value)}
+                    />
+                  </details>
+                </section>
+
+                <section id="tutor" className="panel studio">
+                  <div className="studiohead">
+                    <div className="studiohead-brand">
+                      <div className="avatar">
+                        <Mark small />
+                      </div>
+                      <div>
+                        <div className="eyebrow">Midpoint Hint Engine</div>
+                        <h2>AI Hint Coach</h2>
+                      </div>
+                    </div>
+                    <span className="hints-only-pill">Hints Only</span>
                   </div>
-                </>
-              )}
-              <CodeLab key={runVersion} onSourceChange={setCodeDraft} />
-              <button className="primary full" onClick={resetAll}>
-                Start New Run ↻
-              </button>
-            </section>
+                  <AiChat
+                    problemStatement={problemStatement}
+                    problemTitle={
+                      showAnalyzedDeck ? analysis.title : "Custom Problem"
+                    }
+                    language={
+                      preferredLang === "general"
+                        ? analysis.language
+                        : preferredLang
+                    }
+                    analysisSummary={analyzerSummaryText}
+                    hintsUnlocked={hintsUnlocked}
+                    workspace={{ attempt: attemptText || undefined }}
+                  />
+                </section>
+              </div>
+            </>
           )}
-        </div>
-        <footer>
-          <span>
-            <Mark small /> Midpoint
-          </span>
-          <small>Hints that teach — never full spoilers.</small>
-        </footer>
+        </section>
       </main>
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatMode, ChatRequest, RequestKind } from "../lib/aiCoach";
+import type { LanguageId } from "../lib/analyzer";
 
 interface ChatMessage {
   id: string;
@@ -232,12 +233,14 @@ function RichMessage({ text }: { text: string }) {
 export function AiChat({
   problemStatement,
   problemTitle,
+  language,
   analysisSummary,
   hintsUnlocked,
   workspace,
 }: {
   problemStatement?: string;
   problemTitle?: string;
+  language?: LanguageId;
   analysisSummary?: string;
   hintsUnlocked: number;
   workspace: ChatRequest["workspace"];
@@ -352,6 +355,7 @@ export function AiChat({
           chatMode: activeMode,
           requestKind,
           problemStatement: problemStatement?.trim() || undefined,
+          language,
           analysisSummary: analysisSummary?.trim() || undefined,
           hintsUnlocked,
           history: historyForApi,
