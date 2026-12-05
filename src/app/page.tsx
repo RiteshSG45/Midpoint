@@ -1,442 +1,255 @@
-"use client";
-import { useState, useRef, useEffect } from "react";
-import { trace } from "../lib/card";
-import { RangeSketch } from "./RangeSketch";
-import { SearchSignal } from "./SearchSignal";
-import { CodeLab } from "./CodeLab";
-import { TracePlayer } from "./TracePlayer";
-import { type State } from "../lib/state";
-import { TraceNotebook } from "./Notebook";
-import {
-  newNotebook,
-  describeNotebook,
-  notebookDifferences,
-  type Notebook,
-} from "../lib/notebook";
-const checklist = [
-  "Set the initial low and high indices.",
-  "Identify each middle index and its value.",
-  "Explain how each comparison changes the bounds.",
-  "Give the index where the target is found.",
-  "Count the middle elements inspected.",
+import Link from "next/link";
+import { HeroMotion } from "./HeroMotion";
+import { Mark } from "./Mark";
+
+const WORKFLOW_STEPS = [
+  {
+    num: "01",
+    tag: "Visual Sketch",
+    title: "Place Low, Mid & High on the Array",
+    detail:
+      "Click directly on the 9-element sorted array to position pointers, see the active search window highlight, and log each comparison into your Trace Notebook with zero turn penalty.",
+  },
+  {
+    num: "02",
+    tag: "Gemini AI Chat",
+    title: "Ask Any Question — Guide or Solve",
+    detail:
+      "Chat live with Midpoint AI powered by Gemini. Ask why floor((low + high) / 2) works, debug your live pointers, explore edge cases, or switch to Solve & explain for full traces and JS code.",
+  },
+  {
+    num: "03",
+    tag: "Graded Practice",
+    title: "Prove Your Reasoning in 3 Turns",
+    detail:
+      "Submit prose or your Trace Notebook in Graded Practice. Midpoint evaluates your bounds, midpoint values, and inspection count, returning quoted evidence and targeted hints.",
+  },
+  {
+    num: "04",
+    tag: "Replay & Code Lab",
+    title: "Watch the Trace & Run 6 Live JS Tests",
+    detail:
+      "Step through the animated comparison player, then write binarySearch(arr, target) in the sandboxed JavaScript Code Lab against empty, single-element, boundary, and absent-target cases.",
+  },
 ];
-function Mark({ small = false }: { small?: boolean }) {
-  return (
-    <span className={"mark " + (small ? "small" : "")} aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-export default function Page() {
-  const [state, setState] = useState<State | null>(null),
-    [sig, setSig] = useState<string | null>(null),
-    [value, edit] = useState(""),
-    [busy, setBusy] = useState(false),
-    [err, error] = useState(""),
-    [fallback, setFallback] = useState(false);
-  const [fallbackTurns, setFallbackTurns] = useState<number[]>([]);
-  const [mode, setMode] = useState<"text" | "trace">("text");
-  const [book, setBook] = useState(newNotebook);
-  const [submittedBook, setSubmittedBook] = useState<Notebook | null>(null);
-  const [runVersion,setRunVersion]=useState(0);
-  const [checked,setChecked]=useState<string[]>([]);
-  const emptyTail=book.rows.at(-1)?.every(cell=>cell==="");
-  function recordRow(row:string[]){setBook({...book,rows:[...(emptyTail?book.rows.slice(0,-1):book.rows),row]});setMode("trace")}
-  const assessment = useRef<HTMLHeadingElement>(null);
-  const epoch = useRef(0),
-    locked = useRef(false),
-    feed = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLTextAreaElement>(null);
-  const turns = state?.turnCount ?? 0,
-    hints = state?.hintsUsed ?? 0,
-    done = !!state?.isComplete;
-  useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
-  }, [state, busy]);
-  useEffect(() => {
-    if (done) assessment.current?.focus();
-  }, [done]);
-  function reset() {
-    epoch.current++;setRunVersion(v=>v+1);setChecked([]);
-    setMode("text");
-    setBook(newNotebook());
-    setSubmittedBook(null);
-    locked.current = false;
-    setState(null);
-    setSig(null);
-    edit("");
-    setBusy(false);
-    error("");
-    setFallback(false);
-    setFallbackTurns([]);
-    requestAnimationFrame(() => input.current?.focus());
-  }
-  async function send(show = false) {
-    if (locked.current || done) return;
-    const id = epoch.current;
-    locked.current = true;
-    setBusy(true);
-    error("");
-    try {
-      const res = await fetch("/api/tutor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionState: state,
-          signature: sig,
-          userInput: mode === "trace" ? describeNotebook(book) : value,
-          requestType: show ? "SHOW_SOLUTION" : "MESSAGE",
-        }),
-      });
-      const data = await res.json();
-      if (id !== epoch.current) return;
-      if (!res.ok) throw Error(data.error || "Request failed");
-      setState(data.updatedState);
-      setSig(data.signature);
-      setFallback(data.meta.usedFallback);
-      if (data.meta.usedFallback)
-        setFallbackTurns((previous) => [
-          ...previous,
-          data.updatedState.turnCount,
-        ]);
-      if (!show && mode === "trace") setSubmittedBook(book);
-      if (mode === "text") edit("");
-    } catch (e) {
-      if (id === epoch.current)
-        error(
-          e instanceof Error ? e.message : "Connection interrupted. Try again.",
-        );
-    } finally {
-      if (id === epoch.current) {
-        locked.current = false;
-        setBusy(false);
-      }
-    }
-  }
+
+const WHY_PILLARS = [
+  {
+    label: "THE PROBLEM",
+    title: "Passive reading builds false confidence",
+    body: "Staring at textbook pseudocode or copying an instant answer hides the hardest parts of binary search: why inclusive bounds require low <= high, why updates must be mid + 1 / mid - 1 to avoid infinite loops, and how each comparison halves the range.",
+  },
+  {
+    label: "OUR APPROACH",
+    title: "Tactile tracing + intelligent AI coaching",
+    body: "Midpoint was created to turn algorithm practice into an active feedback loop. You manipulate pointers first, interrogate concepts freely with a domain-trained Gemini coach that sees your exact workspace, and verify your mental model against real test cases.",
+  },
+  {
+    label: "ZERO FRICTION",
+    title: "No accounts, no setup, instant studio",
+    body: "Open the lab and start thinking immediately. Every run stays private in-session with deterministic state signing, transparent fallback safety, and sandboxed browser execution for your JavaScript code.",
+  },
+];
+
+const CAPABILITIES = [
+  {
+    badge: "Live Context",
+    title: "AI Sees Your Pointers & Table",
+    text: "Every question you ask Gemini automatically includes your current Range Sketch indices, Trace Notebook rows, and Code Lab draft for pinpointed feedback.",
+  },
+  {
+    badge: "Model Cascade",
+    title: "Synced with Gemini Quota",
+    text: "Streams from Gemini 4 Hydrogen with automatic failover to Flash-Lite models if rate limits spike, plus an optional personal API key slot.",
+  },
+  {
+    badge: "Motion Clarity",
+    title: "Animated Range Bisection",
+    text: "Watch the active interval shrink step-by-step with accessible keyboard scrubbing and full reduced-motion respect.",
+  },
+  {
+    badge: "Code Sandbox",
+    title: "Isolated Worker Execution",
+    text: "Your binarySearch(arr, target) solution runs in an opaque-origin sandboxed Web Worker with a 1-second infinite-loop watchdog.",
+  },
+];
+
+export default function HomePage() {
   return (
     <>
       <header>
         <div className="header-inner">
-          <a href="/" className="brand">
+          <Link href="/" className="brand">
             <Mark />
             Midpoint
-          </a>
-          <nav className="workspace-nav" aria-label="Workspace">
-            <a href="#practice">Practice</a>
-            <a href="#tutor">Tutor</a>
+          </Link>
+          <nav className="workspace-nav" aria-label="Primary">
+            <a href="#how-it-works">How it works</a>
+            <a href="#why-midpoint">Why Midpoint</a>
+            <a href="#features">Features</a>
           </nav>
-          <button className="reset" onClick={reset}>
-            ↻ &nbsp; Start New Run
-          </button>
+          <Link href="/lab" className="nav-cta">
+            Open Binary Search Lab <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </header>
-      <main>
-        <section className="instrument" aria-label="Binary search session">
-          <div className="intro">
-            <div>
-              <div className="eyebrow">
-                <span className="dot" /> Algorithm field guide
-              </div>
-              <h1>
-                Binary <em>Search</em>
-              </h1>
-              <p>
-                Map your search range, record each comparison, and explain your reasoning.
-              </p>
+
+      <main className="home-main">
+        <section className="home-hero" aria-label="Introduction">
+          <div className="home-hero-copy">
+            <div className="eyebrow">
+              <span className="dot" /> Kinetic Algorithm Studio · Powered by
+              Gemini
             </div>
-            <SearchSignal />
-          </div>
-          <div className="meter">
-            <span>
-              <i className="dot" /> {done ? "Run complete" : "Practice session"}
-            </span>
-            <span>
-              Turns <b>{turns} / 3</b>
-              <em>
-                {[1, 2, 3].map((i) => (
-                  <i className={turns >= i ? "on" : ""} key={i} />
-                ))}
-              </em>
-            </span>
-            <span>
-              Hints <b>{hints} / 2</b>
-            </span>
-            <span>
-              Clarification{" "}
-              <b>
-                {state?.clarificationUsed
-                  ? "Used"
-                  : turns || done
-                    ? "Closed"
-                    : "Available"}
-              </b>
-            </span>
-          </div>
-        </section>
-        <div className="work-column"><div className="mobile-ref"><b>Target 31</b><span>[3, 8, 12, 17, 23, 31, 38, 42, 56]</span></div>
-          <section id="practice" className="panel practice">
-            <div className="panel-heading">
-              <div className="eyebrow">Range sketch</div>
-              <span className="target-ticket">TARGET <b>31</b></span>
-            </div>
-            <h2>Search the array</h2>
-            <p>
-              Locate <strong>31</strong> in this sorted array using binary
-              search.
+            <h1>
+              Master Binary Search{" "}
+              <em>by thinking in halves.</em>
+            </h1>
+            <p className="home-lead">
+              Midpoint is an interactive binary search lab where tactile pointer
+              sketching meets a domain-trained Gemini AI coach. Trace bounds on
+              the array, ask any question live, verify your reasoning, and test
+              real JavaScript code.
             </p>
-            <RangeSketch key={runVersion} disabled={done||busy} room={Boolean(emptyTail)||book.rows.length<9} onRecord={recordRow}/>
-            <details><summary>Explanation checklist <small>{checked.length} / {checklist.length}</small></summary><div className="review-checks">{checklist.map(v=><label key={v}><input type="checkbox" checked={checked.includes(v)} onChange={()=>setChecked(c=>c.includes(v)?c.filter(x=>x!==v):[...c,v])}/>{v}</label>)}</div></details>
-            <details>
-              <summary>Concept card notes</summary>
-              <p>
-                The array is sorted in ascending order with distinct values.
-                Start at its first and last indices. While low ≤ high, inspect
-                floor((low + high) / 2). If the value is too small, set low =
-                mid + 1. If too large, set high = mid − 1. Equality finds the
-                target. If low exceeds high, the target is absent.
-              </p>
-              <p>
-                Each comparison eliminates roughly half the range. Iterative
-                search takes O(log n) time and O(1) auxiliary space.
-              </p>
-            </details>
-          </section>
-          <section id="tutor" className="panel studio">
-            <div className="studiohead">
-              <div className="avatar">
-                <Mark small />
+            <div className="hero-actions">
+              <Link href="/lab" className="btn-hero-primary">
+                Launch Binary Search Lab <span aria-hidden="true">→</span>
+              </Link>
+              <a href="#how-it-works" className="btn-hero-secondary">
+                See how it works
+              </a>
+            </div>
+            <div className="hero-metrics" aria-label="Lab highlights">
+              <div>
+                <b>O(log n)</b>
+                <span>3 steps to find 31</span>
               </div>
               <div>
-                <div className="eyebrow">Socratic mode</div>
-                <h2>Midpoint Tutor</h2>
+                <b>Gemini AI</b>
+                <span>Live pointer-aware chat</span>
               </div>
-              <span className="live">
-                <i className="dot" />
-                {done ? "Complete" : "In session"}
-              </span>
-            </div>
-            <div className="feed" ref={feed} role="log" aria-live="polite">
-              <div className="bubble">
-                <label>Midpoint</label>
-                <p>
-                  How would you find <strong>31</strong> in the practice array?
-                  Talk me through your search, one decision at a time.
-                </p>
-              </div>
-              {state?.messages.map((m, i) => (
-                <div className={"bubble " + m.role} key={i}>
-                  <label>{m.badge}</label>
-                  {m.personalized && (
-                    <small className="gemini-tag">Gemini</small>
-                  )}
-                  {m.role === "tutor" &&
-                    fallbackTurns.includes(Math.floor(i / 2) + 1) && (
-                      <small className="fallback-tag">Fallback mode</small>
-                    )}
-                  <p>{m.text}</p>
-                </div>
-              ))}
-              {busy && (
-                <p className="thinking" role="status">
-                  <span aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  Reviewing your explanation…
-                </p>
-              )}
-            </div>
-            {fallback && (
-              <div className="warn">
-                Fallback Mode — AI provider temporarily unavailable
-              </div>
-            )}
-            {err && (
-              <div role="alert" className="warn">
-                {err}
-              </div>
-            )}
-            <div className="dock">
-              <div
-                className="composer-modes"
-                role="group"
-                aria-label="Response format"
-              >
-                <button
-                  aria-pressed={mode === "text"}
-                  disabled={busy || done}
-                  onClick={() => setMode("text")}
-                >
-                  Written response
-                </button>
-                <button
-                  aria-pressed={mode === "trace"}
-                  disabled={busy || done}
-                  onClick={() => setMode("trace")}
-                >
-                  Trace notebook
-                </button>
-              </div>
-              {mode === "trace" ? (
-                <TraceNotebook
-                  book={book}
-                  change={setBook}
-                  disabled={done || busy}
-                />
-              ) : (
-                <>
-                  <label htmlFor="explain">Your response</label>
-                  <textarea
-                    id="explain"
-                    ref={input}
-                    maxLength={4096}
-                    value={value}
-                    disabled={done || busy}
-                    placeholder={
-                      done ? "This run is complete." : "Explain your reasoning…"
-                    }
-                    onChange={(e) => edit(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === "Enter" &&
-                        !e.shiftKey &&
-                        !e.nativeEvent.isComposing
-                      ) {
-                        e.preventDefault();
-                        send();
-                      }
-                    }}
-                  />
-                </>
-              )}
-              <div className="sendrow">
-                <small>
-                  {mode === "trace"
-                    ? "Send your table as one turn"
-                    : "Shift + Enter for a new line"}
-                </small>
-                <button
-                  disabled={done || busy}
-                  className="primary"
-                  onClick={() => send()}
-                >
-                  Send <span>↗</span>
-                </button>
+              <div>
+                <b>6 Tests</b>
+                <span>Sandboxed JS Code Lab</span>
               </div>
             </div>
-            <div className="solutionrow">
-              <button disabled={done || busy} onClick={() => send(true)}>
-                Show Solution ↗
-              </button>
-              <small>Ends this run</small>
+          </div>
+
+          <div className="home-hero-visual">
+            <HeroMotion />
+          </div>
+        </section>
+
+        <section
+          id="how-it-works"
+          className="home-section"
+          aria-labelledby="how-heading"
+        >
+          <div className="section-head">
+            <div className="eyebrow">
+              <span className="dot" /> How it works
             </div>
-          </section>
-        {done && state && (
-          <section className="panel assessment" aria-label="Run assessment">
-            <div className="eyebrow">Run assessment</div>
-            <h2
-              ref={assessment}
-              tabIndex={-1}
-              className={
-                state.solutionRevealed ? "sky" : hints ? "amber" : "mint"
-              }
-            >
-              {state.label}
+            <h2 id="how-heading">
+              Four focused steps from <em>intuition</em> to working code.
             </h2>
-            <p>{state.evidenceExplanation}</p>
-            {state.review?.length > 0 && (
-              <div className="ai-review">
-                <h3>Gemini reasoning review</h3>
-                {state.review.map((item) => (
-                  <article key={item.checkpoint}>
-                    <strong>{item.checkpoint}</strong>
-                    <span
-                      className={
-                        item.status === "Demonstrated" ? "mint" : "amber"
-                      }
-                    >
-                      {item.status}
-                    </span>
-                    <blockquote>{item.quote}</blockquote>
-                    <p>{item.observation}</p>
-                  </article>
-                ))}
-              </div>
-            )}
-            <aside className="next-step">
-              <h3>Recommended next step</h3>
-              <p>{state.nextStep}</p>
-            </aside>
-            {submittedBook && (
-              <div className="trace-review">
-                <h3>Your last submitted trace</h3>
-                {notebookDifferences(submittedBook).length ? (
-                  <ul>
-                    {notebookDifferences(submittedBook).map((d) => (
-                      <li key={d}>{d}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>
-                    All bounds, middle indices, values and final results match
-                    the reference.
-                  </p>
-                )}
-              </div>
-            )}
-            {!state.solutionRevealed && (
-              <details>
-                <summary>Replay the verified search</summary>
-                <TracePlayer />
-              </details>
-            )}
-            {state.solutionRevealed && (
-              <>
-                <h3>Worked solution</h3>
-                <TracePlayer />
-                <div className="tablewrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Step",
-                          "Low",
-                          "High",
-                          "Mid",
-                          "Value",
-                          "Decision",
-                        ].map((x) => (
-                          <th key={x}>{x}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trace.map((r, i) => (
-                        <tr key={i}>
-                          <td>{i + 1}</td>
-                          {r.map((c, j) => (
-                            <td key={j}>{c}</td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            <p>
+              Use Midpoint efficiently by pairing visual pointer placement with
+              live Gemini guidance before locking in your graded explanation.
+            </p>
+          </div>
+          <div className="steps-grid">
+            {WORKFLOW_STEPS.map((item) => (
+              <article className="step-card" key={item.num}>
+                <div className="step-meta">
+                  <span className="step-num">{item.num}</span>
+                  <span className="step-tag">{item.tag}</span>
                 </div>
-              </>
-            )}
-            <CodeLab />
-            <button className="primary full" onClick={reset}>
-              Start New Run ↻
-            </button>
-          </section>
-        )}
-        </div><footer>
+                <h3>{item.title}</h3>
+                <p>{item.detail}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section
+          id="why-midpoint"
+          className="home-section"
+          aria-labelledby="why-heading"
+        >
+          <div className="section-head">
+            <div className="eyebrow">
+              <span className="dot" /> Why this website was created
+            </div>
+            <h2 id="why-heading">
+              Built to teach <em>why</em> bounds move — not just memorize code.
+            </h2>
+            <p>
+              Off-by-one bugs happen when learners skip the invariant. Midpoint
+              slows the critical moment down so every pointer update clicks.
+            </p>
+          </div>
+          <div className="why-grid">
+            {WHY_PILLARS.map((pillar) => (
+              <article className="why-card" key={pillar.label}>
+                <span className="why-label">{pillar.label}</span>
+                <h3>{pillar.title}</h3>
+                <p>{pillar.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section
+          id="features"
+          className="home-section"
+          aria-labelledby="features-heading"
+        >
+          <div className="section-head">
+            <div className="eyebrow">
+              <span className="dot" /> Studio architecture
+            </div>
+            <h2 id="features-heading">
+              Everything you need to learn efficiently in one workspace.
+            </h2>
+          </div>
+          <div className="cap-grid">
+            {CAPABILITIES.map((cap) => (
+              <article className="cap-card" key={cap.title}>
+                <span className="cap-badge">{cap.badge}</span>
+                <h3>{cap.title}</h3>
+                <p>{cap.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="home-cta-banner" aria-label="Start practicing">
+          <div>
+            <div className="eyebrow">
+              <span className="dot" /> Ready when you are
+            </div>
+            <h2>
+              Trace target <em>31</em> and ask Gemini anything along the way.
+            </h2>
+            <p>
+              No sign-up required. Jump straight into the interactive array,
+              Range Sketch, and live AI Coach.
+            </p>
+          </div>
+          <Link href="/lab" className="btn-hero-primary">
+            Open Binary Search Lab <span aria-hidden="true">→</span>
+          </Link>
+        </section>
+
+        <footer>
           <span>
             <Mark small /> Midpoint
           </span>
+          <div className="footer-links">
+            <a href="#how-it-works">How it works</a>
+            <a href="#why-midpoint">Why Midpoint</a>
+            <Link href="/lab">Binary Search Lab</Link>
+          </div>
           <small>Teach, don’t tell.</small>
         </footer>
       </main>

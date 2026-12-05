@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { cases, runCode, starter, type RunResult } from "../lib/codeLab";
-export function CodeLab() {
+export function CodeLab({
+  onSourceChange,
+}: {
+  onSourceChange?: (source: string) => void;
+} = {}) {
   const [open, setOpen] = useState(false),
     [source, setSource] = useState(starter),
     [result, setResult] = useState<RunResult | null>(null),
@@ -61,6 +65,7 @@ export function CodeLab() {
           disabled={running}
           onChange={(e) => {
             setSource(e.target.value);
+            onSourceChange?.(e.target.value);
             setResult(null);
           }}
         />

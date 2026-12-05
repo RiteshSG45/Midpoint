@@ -11,12 +11,25 @@ function signature(state: State) {
     .update(JSON.stringify(state))
     .digest("hex");
 }
-// Only unused continuation signatures are retained. No learner text is stored.
+// On single-process servers, only unused continuation signatures are retained.
+// On serverless runtimes (VERCEL=1), HMAC-signed states are verified statelessly with per-instance replay protection.
 const pending = new Set<string>();
+const used = new Set<string>();
+const isServerless = Boolean(process.env.VERCEL);
 function remember(token: string) {
   pending.add(token);
   const expiry = setTimeout(() => pending.delete(token), 60 * 60 * 1000);
   expiry.unref();
+}
+function consume(token: string) {
+  if (isServerless) {
+    if (used.has(token)) return false;
+    used.add(token);
+    const expiry = setTimeout(() => used.delete(token), 60 * 60 * 1000);
+    expiry.unref();
+    return true;
+  }
+  return pending.delete(token);
 }
 const schema = z
   .object({
@@ -44,7 +57,9 @@ export async function POST(req: Request) {
           Buffer.from(body.signature),
           Buffer.from(signature(s)),
         ) ||
-        !pending.delete(body.signature)
+        s.isComplete ||
+        s.turnCount >= 3 ||
+        !consume(body.signature)
       )
         return Response.json(
           { error: "Session expired. Start a new run." },

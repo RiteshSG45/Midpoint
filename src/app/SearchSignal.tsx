@@ -1,19 +1,28 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-// Closed contours share a center and cycle continuously without marking an answer.
-const contours=Array.from({length:24},(_,i)=>{
- const radius=18+i*2.8;
- return Array.from({length:145},(_,j)=>{
- const t=2*Math.PI*j/144;
- const r=radius*(1+.14*Math.cos(3*t+i*.085));
- return (j?"L":"M")+(130+1.16*r*Math.cos(t)).toFixed(2)+" "+(94+.85*r*Math.sin(t)).toFixed(2);
- }).join(" ")+"Z";
+// Concentric bisection waves visualize narrowing a sorted interval without revealing steps.
+const contours = Array.from({ length: 18 }, (_, i) => {
+  const radius = 16 + i * 3.4;
+  return (
+    Array.from({ length: 121 }, (_, j) => {
+      const t = (2 * Math.PI * j) / 120;
+      const r = radius * (1 + 0.1 * Math.cos(3 * t + i * 0.12));
+      return (
+        (j ? "L" : "M") +
+        (130 + 1.18 * r * Math.cos(t)).toFixed(2) +
+        " " +
+        (94 + 0.84 * r * Math.sin(t)).toFixed(2)
+      );
+    }).join(" ") + "Z"
+  );
 });
+
 export function SearchSignal() {
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(true);
   const frame = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!("IntersectionObserver" in window) || !frame.current) return;
     const observer = new IntersectionObserver(([entry]) =>
@@ -22,12 +31,41 @@ export function SearchSignal() {
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, []);
+
   return (
     <div ref={frame} className="optics" data-paused={paused || !visible}>
-      <svg viewBox="0 0 260 188" aria-hidden="true" focusable="false" className="optics-art">
- <defs><linearGradient id="contour-ink" x2="1" y2="1"><stop stopColor="#d9f3a6"/><stop offset=".45" stopColor="#c5ec69"/><stop offset="1" stopColor="#55bda1"/></linearGradient></defs>
- <g className="contour-field" fill="none" stroke="url(#contour-ink)">{contours.map((d,i)=><path d={d} key={i} strokeWidth={i%6===0?1.6:.8} opacity={.45+(i%6)*.08}/>)}</g>
- <g fill="none" stroke="#7f9888" strokeWidth=".7" opacity=".65"><path d="M2 94h36m184 0h36M130 2v10m0 164v10"/><circle cx="130" cy="94" r="4"/></g></svg>
+      <svg
+        viewBox="0 0 260 188"
+        aria-hidden="true"
+        focusable="false"
+        className="optics-art"
+      >
+        <defs>
+          <linearGradient id="contour-ink" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#56f0c8" />
+            <stop offset="55%" stopColor="#a89cff" />
+            <stop offset="100%" stopColor="#ffad78" />
+          </linearGradient>
+        </defs>
+        <g
+          className="contour-field optic-plate"
+          fill="none"
+          stroke="url(#contour-ink)"
+        >
+          {contours.map((d, i) => (
+            <path
+              d={d}
+              key={i}
+              strokeWidth={i % 5 === 0 ? 1.5 : 0.75}
+              opacity={0.32 + (i % 5) * 0.1}
+            />
+          ))}
+        </g>
+        <g fill="none" stroke="#6d87a8" strokeWidth="0.8" opacity="0.7">
+          <path d="M8 94h44m156 0h44M130 6v14m0 148v14" />
+          <circle cx="130" cy="94" r="5" stroke="#56f0c8" strokeWidth="1.2" />
+        </g>
+      </svg>
       <button
         type="button"
         className="motion-switch"

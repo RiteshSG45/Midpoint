@@ -49,10 +49,15 @@ async function classify(
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw Error("Unavailable");
   const signal = AbortSignal.timeout(10000);
+  const rawModel = process.env.GEMINI_MODEL;
+  let model =
+    !rawModel || rawModel === "gemini-flash-latest"
+      ? "gemini-4-hydrogen"
+      : rawModel;
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
-        encodeURIComponent(process.env.GEMINI_MODEL || "gemini-flash-latest") +
+        encodeURIComponent(model) +
         ":generateContent",
       {
         method: "POST",
@@ -88,7 +93,19 @@ async function classify(
         }),
       },
     );
-    if (!result.ok) throw Error("Provider unavailable");
+    if (!result.ok) {
+      if (
+        attempt === 0 &&
+        (result.status === 429 ||
+          result.status === 503 ||
+          result.status === 404) &&
+        model !== "gemini-3.5-flash-lite"
+      ) {
+        model = "gemini-3.5-flash-lite";
+        continue;
+      }
+      throw Error("Provider unavailable");
+    }
     try {
       return responseSchema.parse(
         JSON.parse(

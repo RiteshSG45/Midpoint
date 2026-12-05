@@ -1,13 +1,14 @@
 "use client";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {card} from "../lib/card";
 const pointers=["Low","Mid","High"] as const;
 type Pin=typeof pointers[number];
-type Sketch=Record<Pin,number|null>;
+export type Sketch=Record<Pin,number|null>;
 const empty:Sketch={Low:null,Mid:null,High:null};
-export function RangeSketch({disabled,room,onRecord}:{disabled:boolean;room:boolean;onRecord:(row:string[])=>void}){
+export function RangeSketch({disabled,room,onRecord,onChange}:{disabled:boolean;room:boolean;onRecord:(row:string[])=>void;onChange?:(sketch:Sketch)=>void}){
  const [history,setHistory]=useState<Sketch[]>([empty]),[pin,setPin]=useState<Pin>("Low"),[notice,setNotice]=useState("");
  const current=history[history.length-1];
+ useEffect(()=>{onChange?.(current)},[current,onChange]);
  function place(i:number){if(current[pin]!==i)setHistory(h=>[...h.slice(-63),{...current,[pin]:i}]);setNotice("");}
  function record(){const {Low,Mid,High}=current;if(Low===null||Mid===null||High===null||!room)return;onRecord([String(Low),String(High),String(Mid),String(card.array[Mid])]);setNotice("Comparison added to your notebook.");}
  return <div className="scratchpad"><div className="pad-controls"><fieldset disabled={disabled}><legend>Place a pointer</legend>{pointers.map(p=><button key={p} aria-pressed={pin===p} onClick={()=>{setPin(p);setNotice("")}}>{p}<b>{current[p]??"–"}</b></button>)}</fieldset><button className="undo-pin" disabled={disabled||history.length<2} onClick={()=>{setHistory(h=>h.slice(0,-1));setNotice("")}}>↶ Undo</button></div>
