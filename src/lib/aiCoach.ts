@@ -51,15 +51,18 @@ const LEGACY_MODELS =
 
 export function resolveChatModel(envModel = process.env.GEMINI_MODEL): string {
   const trimmed = envModel?.trim();
-  if (!trimmed || LEGACY_MODELS.test(trimmed)) return "gemini-4-hydrogen";
+  if (!trimmed || LEGACY_MODELS.test(trimmed)) return "gemini-3.1-flash-lite";
   return trimmed;
 }
 
 export function resolveModelChain(envModel = process.env.GEMINI_MODEL): string[] {
-  const primary = resolveChatModel(envModel);
-  return Array.from(
-    new Set([primary, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]),
-  );
+  const configured = resolveChatModel(envModel);
+  const fastDefaults = [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+  ];
+  return Array.from(new Set([configured, ...fastDefaults]));
 }
 
 const INDEXED_ARRAY = card.array

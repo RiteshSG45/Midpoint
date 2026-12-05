@@ -373,6 +373,48 @@ export function AiChat({
       let buffer = "";
       let accumulated = "";
       let resolvedModel: string | undefined;
+      let receivedTerminalError = false;
+
+      const processEventBlock = (rawEvent: string) => {
+        const dataLine = rawEvent
+          .split("\n")
+          .find((line) => line.startsWith("data: "));
+        if (!dataLine) return;
+        const payload = JSON.parse(dataLine.slice(6));
+        if (payload.type === "meta" && payload.model) {
+          resolvedModel = payload.model;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, model: resolvedModel } : m,
+            ),
+          );
+        } else if (payload.type === "delta" && payload.text) {
+          accumulated += payload.text;
+          const snapshot = accumulated;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, text: snapshot, model: resolvedModel }
+                : m,
+            ),
+          );
+        } else if (payload.type === "done") {
+          if (payload.interactionId) {
+            setInteractionId(payload.interactionId);
+          }
+          if (payload.model) {
+            resolvedModel = payload.model;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, model: resolvedModel } : m,
+              ),
+            );
+          }
+        } else if (payload.type === "error") {
+          receivedTerminalError = true;
+          throw new Error(payload.error || "Gemini stream error.");
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -380,46 +422,20 @@ export function AiChat({
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
-
         for (const rawEvent of events) {
-          const dataLine = rawEvent
-            .split("\n")
-            .find((line) => line.startsWith("data: "));
-          if (!dataLine) continue;
-          const payload = JSON.parse(dataLine.slice(6));
-          if (payload.type === "meta" && payload.model) {
-            resolvedModel = payload.model;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId ? { ...m, model: resolvedModel } : m,
-              ),
-            );
-          } else if (payload.type === "delta" && payload.text) {
-            accumulated += payload.text;
-            const snapshot = accumulated;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? { ...m, text: snapshot, model: resolvedModel }
-                  : m,
-              ),
-            );
-          } else if (payload.type === "done") {
-            if (payload.interactionId) {
-              setInteractionId(payload.interactionId);
-            }
-            if (payload.model) {
-              resolvedModel = payload.model;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId ? { ...m, model: resolvedModel } : m,
-                ),
-              );
-            }
-          } else if (payload.type === "error") {
-            throw new Error(payload.error || "Gemini stream error.");
-          }
+          processEventBlock(rawEvent);
         }
+      }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        for (const rawEvent of buffer.split("\n\n")) {
+          if (rawEvent.trim()) processEventBlock(rawEvent);
+        }
+      }
+
+      if (!accumulated.trim() && !receivedTerminalError) {
+        throw new Error("Gemini did not send any text. Please try again.");
       }
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") {

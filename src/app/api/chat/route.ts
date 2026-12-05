@@ -1,7 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import {
   buildCoachInstruction,
-  buildFallbackHistoryInput,
   chatRequestSchema,
   formatTurnInput,
   resolveModelChain,
@@ -9,6 +8,7 @@ import {
 } from "../../../lib/aiCoach";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function extractStatus(err: unknown): number | undefined {
   if (err && typeof err === "object" && "status" in err) {
@@ -43,115 +43,121 @@ export async function POST(req: Request) {
   const models = resolveModelChain();
   const systemInstruction = buildCoachInstruction(body.chatMode);
   const turnInput = formatTurnInput(body.message, body.workspace);
-  const history = body.history ?? [];
-  const fallbackInput = buildFallbackHistoryInput(history, turnInput);
+  const history = (body.history ?? []).slice(-16);
 
-  let interactionStream: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
-  let activeModel = models[0];
-  let sawRateLimit = false;
+  const contents = [
+    ...history.map((turn) => ({
+      role: turn.role === "assistant" ? ("model" as const) : ("user" as const),
+      parts: [{ text: turn.text }],
+    })),
+    { role: "user" as const, parts: [{ text: turnInput }] },
+  ];
 
-  for (let idx = 0; idx < models.length; idx++) {
-    const candidateModel = models[idx];
-    if (idx === 0 && body.previousInteractionId) {
-      try {
-        interactionStream = await ai.interactions.create({
-          model: candidateModel,
-          system_instruction: systemInstruction,
-          input: turnInput,
-          previous_interaction_id: body.previousInteractionId,
-          stream: true,
-        });
-        activeModel = candidateModel;
-        break;
-      } catch (err) {
-        const status = extractStatus(err);
-        if (status === 429) sawRateLimit = true;
-        // If chaining failed (expired id or model quota), try history fallback below.
-      }
-    }
-
-    try {
-      interactionStream = await ai.interactions.create({
-        model: candidateModel,
-        system_instruction: systemInstruction,
-        input: fallbackInput,
-        stream: true,
-      });
-      activeModel = candidateModel;
-      break;
-    } catch (err) {
-      const status = extractStatus(err);
-      if (status === 429) sawRateLimit = true;
-      if (status === 401 || status === 403) {
-        return Response.json(
-          { error: "The Gemini API key was rejected. Please check your key." },
-          { status: 401 },
-        );
-      }
-    }
-  }
-
-  if (!interactionStream) {
-    return Response.json(
-      {
-        error: sawRateLimit
-          ? "Gemini quota rate limit reached across available models. Wait a few seconds and try again, or connect your own Gemini API key."
-          : "Gemini AI is temporarily unavailable. Please try again.",
-      },
-      { status: sawRateLimit ? 429 : 502 },
-    );
-  }
-
-  const streamSource = interactionStream;
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      let interactionId: string | null = null;
-      let emittedText = false;
       const sendEvent = (payload: Record<string, unknown>) => {
         controller.enqueue(
           encoder.encode(`data: ${JSON.stringify(payload)}\n\n`),
         );
       };
 
-      sendEvent({ type: "meta", model: activeModel });
+      let emittedText = false;
+      let activeModel = models[0];
+      let sawRateLimit = false;
+      let authError = false;
 
-      try {
-        for await (const event of streamSource) {
+      // Send an immediate comment heartbeat so proxies flush headers right away.
+      controller.enqueue(encoder.encode(": connected\n\n"));
+
+      for (const candidateModel of models) {
+        if (req.signal.aborted) break;
+
+        const attemptAbort = new AbortController();
+        const onClientAbort = () => attemptAbort.abort();
+        req.signal.addEventListener("abort", onClientAbort, { once: true });
+
+        // Guard against stalled first-token responses so we can fail over quickly.
+        let gotChunk = false;
+        const firstTokenTimer = setTimeout(() => {
+          if (!gotChunk) attemptAbort.abort();
+        }, 12000);
+
+        try {
+          const thinkingLevel = candidateModel.startsWith("gemini-4")
+            ? ThinkingLevel.LOW
+            : ThinkingLevel.MINIMAL;
+
+          const streamResult = await ai.models.generateContentStream({
+            model: candidateModel,
+            contents,
+            config: {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel },
+              abortSignal: attemptAbort.signal,
+            },
+          });
+
+          activeModel = candidateModel;
+          let sentMeta = false;
+
+          for await (const chunk of streamResult) {
+            if (req.signal.aborted) break;
+            if (chunk.text) {
+              if (!gotChunk) {
+                gotChunk = true;
+                clearTimeout(firstTokenTimer);
+              }
+              if (!sentMeta) {
+                sentMeta = true;
+                sendEvent({ type: "meta", model: activeModel });
+              }
+              emittedText = true;
+              sendEvent({ type: "delta", text: chunk.text });
+            }
+          }
+
+          clearTimeout(firstTokenTimer);
+          req.signal.removeEventListener("abort", onClientAbort);
+
+          if (emittedText || req.signal.aborted) break;
+        } catch (err) {
+          clearTimeout(firstTokenTimer);
+          req.signal.removeEventListener("abort", onClientAbort);
+
           if (req.signal.aborted) break;
-          if (event.event_type === "interaction.created") {
-            interactionId = event.interaction?.id ?? interactionId;
-          } else if (
-            event.event_type === "step.delta" &&
-            event.delta?.type === "text" &&
-            event.delta.text
-          ) {
-            emittedText = true;
-            sendEvent({ type: "delta", text: event.delta.text });
-          } else if (event.event_type === "interaction.completed") {
-            interactionId = event.interaction?.id ?? interactionId;
+
+          const status = extractStatus(err);
+          if (status === 429) sawRateLimit = true;
+          if (status === 401 || status === 403) {
+            authError = true;
+            break;
           }
+
+          // If text already started streaming for this model, stop rather than mixing models.
+          if (emittedText) break;
         }
-        if (!req.signal.aborted) {
-          if (!emittedText) {
-            sendEvent({
-              type: "error",
-              error: "Gemini returned an empty response. Please try again.",
-            });
-          } else {
-            sendEvent({ type: "done", interactionId, model: activeModel });
-          }
-        }
-      } catch {
-        if (!req.signal.aborted) {
+      }
+
+      if (!req.signal.aborted) {
+        if (authError) {
           sendEvent({
             type: "error",
-            error: "Stream interrupted while receiving Gemini response.",
+            error: "The Gemini API key was rejected. Please check your key.",
           });
+        } else if (!emittedText) {
+          sendEvent({
+            type: "error",
+            error: sawRateLimit
+              ? "Gemini quota rate limit reached across models. Please wait a few seconds and try again, or enter your own API key."
+              : "Gemini AI did not return a response in time. Please try again.",
+          });
+        } else {
+          sendEvent({ type: "done", model: activeModel });
         }
-      } finally {
-        controller.close();
       }
+
+      controller.close();
     },
   });
 
@@ -160,6 +166,7 @@ export async function POST(req: Request) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
       Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
     },
   });
 }

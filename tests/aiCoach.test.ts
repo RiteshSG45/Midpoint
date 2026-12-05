@@ -16,18 +16,21 @@ afterEach(() => {
 
 describe("aiCoach", () => {
   it("resolves modern Gemini model and upgrades legacy defaults", () => {
-    expect(resolveChatModel(undefined)).toBe("gemini-4-hydrogen");
-    expect(resolveChatModel("gemini-flash-latest")).toBe("gemini-4-hydrogen");
-    expect(resolveChatModel("gemini-2.5-flash")).toBe("gemini-4-hydrogen");
-    expect(resolveChatModel("gemini-4-neon")).toBe("gemini-4-neon");
-    expect(resolveModelChain("gemini-4-hydrogen")).toEqual([
-      "gemini-4-hydrogen",
-      "gemini-3.5-flash-lite",
+    expect(resolveChatModel(undefined)).toBe("gemini-3.1-flash-lite");
+    expect(resolveChatModel("gemini-flash-latest")).toBe(
       "gemini-3.1-flash-lite",
+    );
+    expect(resolveChatModel("gemini-2.5-flash")).toBe("gemini-3.1-flash-lite");
+    expect(resolveChatModel("gemini-4-neon")).toBe("gemini-4-neon");
+    expect(resolveModelChain("gemini-3.1-flash-lite")).toEqual([
+      "gemini-3.1-flash-lite",
+      "gemini-3.5-flash-lite",
+      "gemini-4-hydrogen",
     ]);
     expect(resolveModelChain("gemini-3.5-flash-lite")).toEqual([
       "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite",
+      "gemini-4-hydrogen",
     ]);
   });
 

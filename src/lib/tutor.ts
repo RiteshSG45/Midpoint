@@ -48,13 +48,15 @@ async function classify(
 ) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw Error("Unavailable");
-  const signal = AbortSignal.timeout(10000);
   const rawModel = process.env.GEMINI_MODEL;
   let model =
-    !rawModel || rawModel === "gemini-flash-latest"
-      ? "gemini-4-hydrogen"
+    !rawModel ||
+    rawModel === "gemini-flash-latest" ||
+    rawModel === "gemini-4-hydrogen"
+      ? "gemini-3.1-flash-lite"
       : rawModel;
   for (let attempt = 0; attempt < 2; attempt++) {
+    const signal = AbortSignal.timeout(9000);
     const result = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(model) +
