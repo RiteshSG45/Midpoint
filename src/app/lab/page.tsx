@@ -584,7 +584,12 @@ export default function LabPage() {
                     </div>
                   </div>
 
-                  <div hidden={tutorTab !== "ai"}>
+                  <div
+                    hidden={tutorTab !== "ai"}
+                    className={
+                      "tab-pane " + (tutorTab === "ai" ? "is-active" : "")
+                    }
+                  >
                     <AiChat
                       problemStatement={BINARY_SEARCH_STATEMENT}
                       problemTitle="Binary Search (Target 31)"
@@ -602,7 +607,13 @@ export default function LabPage() {
                     />
                   </div>
 
-                  <div hidden={tutorTab !== "socratic"}>
+                  <div
+                    hidden={tutorTab !== "socratic"}
+                    className={
+                      "tab-pane " +
+                      (tutorTab === "socratic" ? "is-active" : "")
+                    }
+                  >
                     <div
                       className="feed"
                       ref={feed}
@@ -832,7 +843,7 @@ export default function LabPage() {
             </>
           ) : (
             <>
-              <section className="lab-bar">
+              <section className="lab-bar lab-bar-showcase">
                 <div className="lab-bar-title">
                   <span className="eyebrow">
                     <span className="dot" /> Multi-Language AI Problem Analyzer
@@ -928,7 +939,10 @@ export default function LabPage() {
                   )}
 
                   {showAnalyzedDeck ? (
-                    <div className="analysis-deck">
+                    <div
+                      className="analysis-deck"
+                      key={`${analysis.title}-${analysis.language}`}
+                    >
                       <p className="analysis-summary">{analysis.summary}</p>
                       <div className="lang-tip-box">
                         <strong>Language Guardrail</strong>

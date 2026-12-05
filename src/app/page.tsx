@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeroMotion } from "./HeroMotion";
 import { Mark } from "./Mark";
+import { ScrollReveal } from "./ScrollReveal";
 
 const WORKFLOW_STEPS = [
   {
@@ -108,20 +109,20 @@ export default function HomePage() {
       <main className="home-main">
         <section className="home-hero" aria-label="Introduction">
           <div className="home-hero-copy">
-            <div className="eyebrow">
+            <div className="eyebrow hero-stagger hero-s1">
               <span className="dot" /> Binary Search Core · Multi-Language AI
               Hints
             </div>
-            <h1>
+            <h1 className="hero-stagger hero-s2">
               Master Binary Search <em>&amp; solve any problem by hints.</em>
             </h1>
-            <p className="home-lead">
+            <p className="home-lead hero-stagger hero-s3">
               Built around an interactive Binary Search studio — with a
               dedicated multi-language sidebar for Python, Java, C / C++, and
               custom problem statements powered by our own Hint-First AI
               Analyzer.
             </p>
-            <div className="hero-actions">
+            <div className="hero-actions hero-stagger hero-s4">
               <Link href="/lab" className="btn-hero-primary">
                 Launch Binary Search &amp; AI Studio{" "}
                 <span aria-hidden="true">→</span>
@@ -130,7 +131,10 @@ export default function HomePage() {
                 Browse problem tracks
               </a>
             </div>
-            <div className="hero-metrics" aria-label="Studio highlights">
+            <div
+              className="hero-metrics hero-stagger hero-s5"
+              aria-label="Studio highlights"
+            >
               <div>
                 <b>Binary Search</b>
                 <span>Interactive pointer studio</span>
@@ -146,7 +150,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="home-hero-visual">
+          <div className="home-hero-visual hero-stagger hero-s3">
             <HeroMotion />
           </div>
         </section>
@@ -156,24 +160,26 @@ export default function HomePage() {
           className="home-section"
           aria-labelledby="tracks-heading"
         >
-          <div className="section-head">
+          <ScrollReveal className="section-head">
             <div className="eyebrow">
               <span className="dot" /> Studio Tracks
             </div>
             <h2 id="tracks-heading">
               Start with <em>Binary Search</em>, or jump into any language track.
             </h2>
-          </div>
+          </ScrollReveal>
           <div className="tracks-grid">
-            {TRACK_CARDS.map((card) => (
-              <Link href={card.href} className="track-card" key={card.title}>
-                <span className="track-badge">{card.badge}</span>
-                <h3>{card.title}</h3>
-                <p>{card.desc}</p>
-                <span className="track-cta">
-                  {card.cta} <span aria-hidden="true">→</span>
-                </span>
-              </Link>
+            {TRACK_CARDS.map((card, idx) => (
+              <ScrollReveal key={card.title} delayMs={idx * 75} className="reveal-card-wrap">
+                <Link href={card.href} className="track-card">
+                  <span className="track-badge">{card.badge}</span>
+                  <h3>{card.title}</h3>
+                  <p>{card.desc}</p>
+                  <span className="track-cta">
+                    {card.cta} <span aria-hidden="true">→</span>
+                  </span>
+                </Link>
+              </ScrollReveal>
             ))}
           </div>
         </section>
@@ -183,24 +189,26 @@ export default function HomePage() {
           className="home-section"
           aria-labelledby="how-heading"
         >
-          <div className="section-head">
+          <ScrollReveal className="section-head">
             <div className="eyebrow">
               <span className="dot" /> How it works
             </div>
             <h2 id="how-heading">
               Four deliberate steps from <em>problem statement</em> to mastery.
             </h2>
-          </div>
+          </ScrollReveal>
           <div className="steps-grid">
-            {WORKFLOW_STEPS.map((item) => (
-              <article className="step-card" key={item.num}>
-                <div className="step-meta">
-                  <span className="step-num">{item.num}</span>
-                  <span className="step-tag">{item.tag}</span>
-                </div>
-                <h3>{item.title}</h3>
-                <p>{item.detail}</p>
-              </article>
+            {WORKFLOW_STEPS.map((item, idx) => (
+              <ScrollReveal key={item.num} delayMs={idx * 75} className="reveal-card-wrap">
+                <article className="step-card">
+                  <div className="step-meta">
+                    <span className="step-num">{item.num}</span>
+                    <span className="step-tag">{item.tag}</span>
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.detail}</p>
+                </article>
+              </ScrollReveal>
             ))}
           </div>
         </section>
@@ -210,60 +218,64 @@ export default function HomePage() {
           className="home-section"
           aria-labelledby="why-heading"
         >
-          <div className="why-split">
-            <div className="why-story">
-              <div className="eyebrow">
-                <span className="dot" /> Why this website was created
-              </div>
-              <h2 id="why-heading">
-                Hints build skill. <em>Spoilers steal it.</em>
-              </h2>
-              <p>
-                Most coding platforms either throw you at a blank editor or let
-                an LLM hand out the full solution. Midpoint puts tactile{" "}
-                <code>Binary Search</code> intuition front and center, and
-                powers every Python, Java, C/C++, and custom problem with our
-                own Hint-First AI Analyzer.
-              </p>
-              <div className="why-pills">
-                <span>Instant in-house AI</span>
-                <span>Language-specific hints</span>
-                <span>Zero login required</span>
-              </div>
-            </div>
-
-            <div className="why-matrix">
-              <div className="matrix-head">
-                <span>Typical Sites</span>
-                <span>Midpoint Studio</span>
-              </div>
-              {COMPARISON_ROWS.map((row) => (
-                <div className="matrix-row" key={row.aspect}>
-                  <small>{row.aspect}</small>
-                  <div>
-                    <p className="matrix-old">{row.passive}</p>
-                    <p className="matrix-new">{row.midpoint}</p>
-                  </div>
+          <ScrollReveal>
+            <div className="why-split">
+              <div className="why-story">
+                <div className="eyebrow">
+                  <span className="dot" /> Why this website was created
                 </div>
-              ))}
+                <h2 id="why-heading">
+                  Hints build skill. <em>Spoilers steal it.</em>
+                </h2>
+                <p>
+                  Most coding platforms either throw you at a blank editor or let
+                  an LLM hand out the full solution. Midpoint puts tactile{" "}
+                  <code>Binary Search</code> intuition front and center, and
+                  powers every Python, Java, C/C++, and custom problem with our
+                  own Hint-First AI Analyzer.
+                </p>
+                <div className="why-pills">
+                  <span>Instant in-house AI</span>
+                  <span>Language-specific hints</span>
+                  <span>Zero login required</span>
+                </div>
+              </div>
+
+              <div className="why-matrix">
+                <div className="matrix-head">
+                  <span>Typical Sites</span>
+                  <span>Midpoint Studio</span>
+                </div>
+                {COMPARISON_ROWS.map((row) => (
+                  <div className="matrix-row" key={row.aspect}>
+                    <small>{row.aspect}</small>
+                    <div>
+                      <p className="matrix-old">{row.passive}</p>
+                      <p className="matrix-new">{row.midpoint}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
         </section>
 
-        <section className="home-cta-banner" aria-label="Enter studio">
-          <div>
-            <div className="eyebrow">
-              <span className="dot" /> Ready to practice
+        <ScrollReveal delayMs={60}>
+          <section className="home-cta-banner" aria-label="Enter studio">
+            <div>
+              <div className="eyebrow">
+                <span className="dot" /> Ready to practice
+              </div>
+              <h2>
+                Trace <em>Binary Search</em> or analyze any Python, Java, or C++
+                problem.
+              </h2>
             </div>
-            <h2>
-              Trace <em>Binary Search</em> or analyze any Python, Java, or C++
-              problem.
-            </h2>
-          </div>
-          <Link href="/lab" className="btn-hero-primary">
-            Open Studio Workspace <span aria-hidden="true">→</span>
-          </Link>
-        </section>
+            <Link href="/lab" className="btn-hero-primary">
+              Open Studio Workspace <span aria-hidden="true">→</span>
+            </Link>
+          </section>
+        </ScrollReveal>
 
         <footer>
           <span>

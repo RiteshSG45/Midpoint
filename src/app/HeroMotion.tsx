@@ -133,7 +133,7 @@ export function HeroMotion() {
       </div>
 
       {tab === "bisection" ? (
-        <>
+        <div className="hm-stage-pane" key="bisection">
           <div className="hm-svg-stage" aria-hidden="true">
             <svg viewBox="0 0 360 96" className="hm-svg">
               <defs>
@@ -243,9 +243,9 @@ export function HeroMotion() {
             </div>
             <p>{STEP_NOTES[step]}</p>
           </div>
-        </>
+        </div>
       ) : (
-        <div className="hm-track-preview" key={activeTrack.lang}>
+        <div className="hm-track-preview hm-stage-pane" key={activeTrack.lang}>
           <div className="hm-problem-box">
             <div className="hm-problem-meta">
               <span>{activeTrack.lang.toUpperCase()} PROBLEM STATEMENT</span>
