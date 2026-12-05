@@ -5,49 +5,49 @@ import { Mark } from "./Mark";
 const WORKFLOW_STEPS = [
   {
     num: "01",
-    tag: "Visual Sketch",
-    title: "Sketch Low, Mid & High",
+    tag: "Problem Input",
+    title: "Paste Any Problem Statement",
     detail:
-      "Click array cells to place pointers, watch the active window contract, and capture comparisons into your Trace Notebook.",
+      "Drop in any coding, DSA, math, or logic problem statement — or pick a sample like Binary Search, Two Sum, or Sliding Window.",
   },
   {
     num: "02",
-    tag: "Gemini AI",
-    title: "Ask, Use 2 Hints, or Solve",
+    tag: "AI Analyzer",
+    title: "Extract Pattern & Edge Cases",
     detail:
-      "Chat live with Gemini AI synced to your pointers. Use up to 2 targeted hints, then ask any follow-up or switch to Solve.",
+      "Midpoint AI analyzes your problem in seconds, surfacing the core algorithmic pattern, constraints, and tricky boundary cases.",
   },
   {
     num: "03",
-    tag: "Graded Check",
-    title: "Verify in 3 Turns",
+    tag: "Progressive Hints",
+    title: "Unlock Hints 1 → 2 → 3",
     detail:
-      "Submit your prose explanation or trace table. Midpoint checks every midpoint, bound update, and inspection count.",
+      "Reveal intuition, core mechanism, and edge-case hints step by step — never a full copy-paste solution spoiler.",
   },
   {
     num: "04",
-    tag: "Code Lab",
-    title: "Replay & Run 6 JS Tests",
+    tag: "Attempt Check",
+    title: "Verify Your Own Approach",
     detail:
-      "Scrub the animated trace player, then implement binarySearch(arr, target) against 6 isolated edge-case tests.",
+      "Draft your idea or partial code in the scratchpad and ask the Hint Coach to catch bugs and guide your next move.",
   },
 ];
 
 const COMPARISON_ROWS = [
   {
-    aspect: "Understanding bounds",
-    passive: "Memorize mid + 1 / mid - 1 without seeing why",
-    midpoint: "Place Low, Mid, High directly on the array and watch the window shrink",
+    aspect: "When you paste a problem",
+    passive: "Standard AI dumps the complete code immediately",
+    midpoint: "AI Analyzer identifies pattern, constraints, and 3 progressive hints",
   },
   {
-    aspect: "When you get stuck",
-    passive: "Either guess blindly or read the full answer immediately",
-    midpoint: "Use 2 targeted AI hints first, then freely ask or walk through solving",
+    aspect: "While you think",
+    passive: "Passive reading hides off-by-one and edge-case blind spots",
+    midpoint: "Hint Coach inspects your own draft or pointers without spoiling",
   },
   {
-    aspect: "Code verification",
-    passive: "No edge-case feedback on empty or 1-element arrays",
-    midpoint: "Sandboxed JavaScript Code Lab with 6 cases and a 1s watchdog",
+    aspect: "Long-term skill",
+    passive: "Copy-paste dependency that breaks in interviews",
+    midpoint: "Real algorithmic intuition built by solving each step yourself",
   },
 ];
 
@@ -65,7 +65,7 @@ export default function HomePage() {
             <a href="#why-midpoint">Why Midpoint</a>
           </nav>
           <Link href="/lab" className="nav-cta">
-            Open Binary Search Lab <span aria-hidden="true">→</span>
+            Open AI Analyzer <span aria-hidden="true">→</span>
           </Link>
         </div>
       </header>
@@ -74,36 +74,37 @@ export default function HomePage() {
         <section className="home-hero" aria-label="Introduction">
           <div className="home-hero-copy">
             <div className="eyebrow">
-              <span className="dot" /> Kinetic Algorithm Studio · Gemini Coach
+              <span className="dot" /> Hint-First AI Problem Analyzer
             </div>
             <h1>
-              Master Binary Search <em>by thinking in halves.</em>
+              Solve Any Problem <em>one sharp hint at a time.</em>
             </h1>
             <p className="home-lead">
-              An interactive studio where tactile pointer sketching meets a
-              pointer-aware Gemini AI coach. Trace bounds visually, spend up to
-              2 guided hints, solve edge cases, and test real JavaScript.
+              Paste any Problem Statement into Midpoint. Instead of handing out
+              the full solution, our Gemini-powered AI Analyzer breaks down the
+              pattern, constraints, and progressive hints so you build real
+              problem-solving mastery.
             </p>
             <div className="hero-actions">
               <Link href="/lab" className="btn-hero-primary">
-                Launch Binary Search Lab <span aria-hidden="true">→</span>
+                Launch AI Problem Analyzer <span aria-hidden="true">→</span>
               </Link>
               <a href="#how-it-works" className="btn-hero-secondary">
                 How it works
               </a>
             </div>
-            <div className="hero-metrics" aria-label="Lab highlights">
+            <div className="hero-metrics" aria-label="Studio highlights">
               <div>
-                <b>O(log n)</b>
-                <span>3 steps to find 31</span>
+                <b>Any Problem</b>
+                <span>DSA, logic &amp; coding prompts</span>
               </div>
               <div>
-                <b>2 Hints + AI</b>
-                <span>Unlimited solve chat</span>
+                <b>3-Tier Hints</b>
+                <span>Intuition → Core → Edge</span>
               </div>
               <div>
-                <b>6 JS Tests</b>
-                <span>Sandboxed Code Lab</span>
+                <b>No Spoilers</b>
+                <span>Checks your own attempt</span>
               </div>
             </div>
           </div>
@@ -123,7 +124,7 @@ export default function HomePage() {
               <span className="dot" /> How it works
             </div>
             <h2 id="how-heading">
-              Four crisp stages from <em>intuition</em> to working code.
+              Four deliberate stages from <em>problem statement</em> to mastery.
             </h2>
           </div>
           <div className="steps-grid">
@@ -151,27 +152,27 @@ export default function HomePage() {
                 <span className="dot" /> Why this website was created
               </div>
               <h2 id="why-heading">
-                Built so every pointer update <em>actually clicks.</em>
+                AI shouldn’t steal the <em>aha!</em> moment.
               </h2>
               <p>
-                Off-by-one bugs happen when learners memorize{" "}
-                <code>while (low &lt;= high)</code> without seeing the loop
-                invariant. Midpoint slows down the moment of decision: you place
-                pointers on real indices, test your reasoning against a
-                domain-trained Gemini coach (with a 2-hint guardrail), and verify
-                your solution in code.
+                Generic AI chats make it effortless to get a full solution in
+                one click — and effortless to forget how it worked five minutes
+                later. Midpoint was built as a dedicated{" "}
+                <code>Hints-Only Analyzer</code>: you supply any problem
+                statement, unlock only as many hints as you need, and test your
+                own reasoning until you crack it.
               </p>
               <div className="why-pills">
+                <span>Zero full spoilers</span>
+                <span>Draft &amp; pointer inspection</span>
                 <span>Zero login required</span>
-                <span>Live pointer awareness</span>
-                <span>Model quota failover</span>
               </div>
             </div>
 
             <div className="why-matrix">
               <div className="matrix-head">
-                <span>Passive Study</span>
-                <span>Midpoint Studio</span>
+                <span>Generic AI Chat</span>
+                <span>Midpoint AI Analyzer</span>
               </div>
               {COMPARISON_ROWS.map((row) => (
                 <div className="matrix-row" key={row.aspect}>
@@ -186,17 +187,17 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="home-cta-banner" aria-label="Start practicing">
+        <section className="home-cta-banner" aria-label="Start analyzing">
           <div>
             <div className="eyebrow">
-              <span className="dot" /> Ready to practice
+              <span className="dot" /> Ready to think
             </div>
             <h2>
-              Find target <em>31</em> and ask Gemini anything along the way.
+              Paste your next problem statement and unlock <em>only the hints you need.</em>
             </h2>
           </div>
           <Link href="/lab" className="btn-hero-primary">
-            Open Binary Search Lab <span aria-hidden="true">→</span>
+            Open AI Problem Analyzer <span aria-hidden="true">→</span>
           </Link>
         </section>
 
@@ -207,9 +208,9 @@ export default function HomePage() {
           <div className="footer-links">
             <a href="#how-it-works">How it works</a>
             <a href="#why-midpoint">Why Midpoint</a>
-            <Link href="/lab">Binary Search Lab</Link>
+            <Link href="/lab">AI Analyzer</Link>
           </div>
-          <small>Teach, don’t tell.</small>
+          <small>Hints that teach — never full spoilers.</small>
         </footer>
       </main>
     </>

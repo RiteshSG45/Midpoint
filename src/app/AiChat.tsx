@@ -1,12 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  isExplicitHintRequest,
-  MAX_AI_HINTS,
-  type ChatMode,
-  type ChatRequest,
-  type RequestKind,
-} from "../lib/aiCoach";
+import type { ChatMode, ChatRequest, RequestKind } from "../lib/aiCoach";
 
 interface ChatMessage {
   id: string;
@@ -24,40 +18,41 @@ const STARTER_PROMPTS: {
   kind?: RequestKind;
 }[] = [
   {
-    label: "Get a hint",
-    prompt: "Give me a helpful hint for my next step on this problem.",
+    label: "Next hint",
+    prompt:
+      "Give me a small, targeted hint for my next step on this problem without giving away the full solution.",
     kind: "hint",
   },
   {
-    label: "Check my pointers",
+    label: "Check my attempt",
     prompt:
-      "Check my current Range Sketch pointers and Trace Notebook rows. Am I on the right track?",
+      "Review my current attempt and let me know what looks right, what's missing, and one hint to improve it.",
+    mode: "check",
+    kind: "check",
   },
   {
-    label: "Why floor((low + high) / 2)?",
+    label: "Edge cases to watch",
     prompt:
-      "Why do we compute mid = floor((low + high) / 2), and why update low = mid + 1 or high = mid - 1?",
+      "What tricky edge cases or boundary conditions should I test on this problem?",
   },
   {
-    label: "Solve + JS code",
+    label: "Core invariant",
     prompt:
-      "Walk me through the full trace table for target 31 and show a clean JavaScript binarySearch(arr, target) implementation.",
-    mode: "solve",
-    kind: "solve",
+      "What key invariant or property should stay true as my algorithm runs?",
   },
 ];
 
 function formatModelLabel(model?: string): string {
   if (!model) return "Gemini";
-  if (model === "gemini-4-hydrogen") return "Gemini 4 Hydrogen";
-  if (model === "gemini-3.5-flash-lite") return "Gemini 3.5 Flash-Lite";
   if (model === "gemini-3.1-flash-lite") return "Gemini 3.1 Flash-Lite";
+  if (model === "gemini-3.5-flash-lite") return "Gemini 3.5 Flash-Lite";
+  if (model === "gemini-4-hydrogen") return "Gemini 4 Hydrogen";
   return model;
 }
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
   let last = 0;
   let idx = 0;
   let match: RegExpExecArray | null;
@@ -70,9 +65,13 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       parts.push(
         <code key={`${keyPrefix}-c-${idx++}`}>{token.slice(1, -1)}</code>,
       );
-    } else {
+    } else if (token.startsWith("**")) {
       parts.push(
         <strong key={`${keyPrefix}-b-${idx++}`}>{token.slice(2, -2)}</strong>,
+      );
+    } else {
+      parts.push(
+        <em key={`${keyPrefix}-i-${idx++}`}>{token.slice(1, -1)}</em>,
       );
     }
     last = match.index + token.length;
@@ -130,7 +129,6 @@ function RichMessage({ text }: { text: string }) {
       .filter(Boolean);
     for (const para of paragraphs) {
       const lines = para.split("\n");
-      const isBulletList = lines.every((l) => /^\s*(?:[-*]|\d+\.)\s+/.test(l));
       const isTable =
         lines.length >= 2 &&
         lines[0].includes("|") &&
@@ -163,39 +161,58 @@ function RichMessage({ text }: { text: string }) {
             </table>
           </div>,
         );
-      } else if (isBulletList) {
-        blocks.push(
-          <ul className="ai-list" key={`ul-${blockIdx++}`}>
-            {lines.map((line, i) => (
-              <li key={i}>
-                {renderInline(
-                  line.replace(/^\s*(?:[-*]|\d+\.)\s+/, ""),
-                  `li-${blockIdx}-${i}`,
-                )}
-              </li>
-            ))}
-          </ul>,
-        );
-      } else if (lines.length === 1 && /^#{1,4}\s+/.test(lines[0])) {
-        blocks.push(
-          <h4 className="ai-heading" key={`h-${blockIdx++}`}>
-            {renderInline(
-              lines[0].replace(/^#{1,4}\s+/, ""),
-              `h-${blockIdx}`,
-            )}
-          </h4>,
-        );
-      } else {
-        blocks.push(
-          <p key={`p-${blockIdx++}`}>
-            {lines.map((line, i) => (
-              <span key={i}>
-                {i > 0 && <br />}
-                {renderInline(line, `p-${blockIdx}-${i}`)}
-              </span>
-            ))}
-          </p>,
-        );
+        continue;
+      }
+
+      let cursor = 0;
+      while (cursor < lines.length) {
+        const line = lines[cursor];
+        if (/^#{1,4}\s+/.test(line)) {
+          blocks.push(
+            <h4 className="ai-heading" key={`h-${blockIdx++}`}>
+              {renderInline(line.replace(/^#{1,4}\s+/, ""), `h-${blockIdx}`)}
+            </h4>,
+          );
+          cursor++;
+        } else if (/^\s*(?:[-*]|\d+\.)\s+/.test(line)) {
+          const listItems: string[] = [];
+          while (
+            cursor < lines.length &&
+            /^\s*(?:[-*]|\d+\.)\s+/.test(lines[cursor])
+          ) {
+            listItems.push(
+              lines[cursor].replace(/^\s*(?:[-*]|\d+\.)\s+/, ""),
+            );
+            cursor++;
+          }
+          blocks.push(
+            <ul className="ai-list" key={`ul-${blockIdx++}`}>
+              {listItems.map((item, i) => (
+                <li key={i}>{renderInline(item, `li-${blockIdx}-${i}`)}</li>
+              ))}
+            </ul>,
+          );
+        } else {
+          const textLines: string[] = [];
+          while (
+            cursor < lines.length &&
+            !/^#{1,4}\s+/.test(lines[cursor]) &&
+            !/^\s*(?:[-*]|\d+\.)\s+/.test(lines[cursor])
+          ) {
+            textLines.push(lines[cursor]);
+            cursor++;
+          }
+          blocks.push(
+            <p key={`p-${blockIdx++}`}>
+              {textLines.map((tl, i) => (
+                <span key={i}>
+                  {i > 0 && <br />}
+                  {renderInline(tl, `p-${blockIdx}-${i}`)}
+                </span>
+              ))}
+            </p>,
+          );
+        }
       }
     }
   }
@@ -219,24 +236,28 @@ function RichMessage({ text }: { text: string }) {
 const KEY_STORAGE = "midpoint.userGeminiKey";
 
 export function AiChat({
+  problemStatement,
+  problemTitle,
+  analysisSummary,
+  hintsUnlocked,
   workspace,
-  aiHintsUsed,
-  onAiHintsChange,
-  onSwitchToGraded,
+  customKey,
+  onCustomKeyChange,
 }: {
+  problemStatement?: string;
+  problemTitle?: string;
+  analysisSummary?: string;
+  hintsUnlocked: number;
   workspace: ChatRequest["workspace"];
-  aiHintsUsed: number;
-  onAiHintsChange: (count: number) => void;
-  onSwitchToGraded?: () => void;
+  customKey: string;
+  onCustomKeyChange: (key: string) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [chatMode, setChatMode] = useState<ChatMode>("guide");
   const [streaming, setStreaming] = useState(false);
   const [err, setErr] = useState("");
-  const [interactionId, setInteractionId] = useState<string | null>(null);
   const [showKeyPanel, setShowKeyPanel] = useState(false);
-  const [customKey, setCustomKey] = useState("");
   const feedRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -245,14 +266,14 @@ export function AiChat({
   useEffect(() => {
     try {
       const saved = window.sessionStorage.getItem(KEY_STORAGE);
-      if (saved) setCustomKey(saved);
+      if (saved && !customKey) onCustomKeyChange(saved);
     } catch {
       // sessionStorage unavailable
     }
     return () => {
       abortRef.current?.abort();
     };
-  }, []);
+  }, [customKey, onCustomKeyChange]);
 
   useEffect(() => {
     const el = feedRef.current;
@@ -272,12 +293,12 @@ export function AiChat({
 
   function resizeTextarea(target: HTMLTextAreaElement) {
     target.style.height = "auto";
-    target.style.height = Math.min(target.scrollHeight, 140) + "px";
+    target.style.height = Math.min(target.scrollHeight, 130) + "px";
   }
 
   function saveCustomKey(nextKey: string) {
     const trimmed = nextKey.trim();
-    setCustomKey(trimmed);
+    onCustomKeyChange(trimmed);
     try {
       if (trimmed) window.sessionStorage.setItem(KEY_STORAGE, trimmed);
       else window.sessionStorage.removeItem(KEY_STORAGE);
@@ -286,20 +307,11 @@ export function AiChat({
     }
   }
 
-  const pins = workspace?.pointers;
-  const pointerSummary = pins
-    ? `Low ${pins.Low ?? "–"} · Mid ${pins.Mid ?? "–"} · High ${pins.High ?? "–"}`
-    : "No pointers";
-  const filledRows =
-    workspace?.notebook?.rows.filter((r) => r.some((c) => c.trim() !== ""))
-      .length ?? 0;
-
   function clearChat() {
     abortRef.current?.abort();
     abortRef.current = null;
     setStreaming(false);
     setMessages([]);
-    setInteractionId(null);
     setErr("");
     stickToBottom.current = true;
     requestAnimationFrame(() => textareaRef.current?.focus());
@@ -311,9 +323,6 @@ export function AiChat({
     setStreaming(false);
   }
 
-  const hintsRemaining = Math.max(0, MAX_AI_HINTS - aiHintsUsed);
-  const hintsExhausted = hintsRemaining === 0;
-
   async function sendMessage(
     overrideText?: string,
     overrideMode?: ChatMode,
@@ -324,20 +333,8 @@ export function AiChat({
     const activeMode = overrideMode ?? chatMode;
     if (overrideMode) setChatMode(overrideMode);
 
-    if (overrideKind === "hint" && hintsExhausted) {
-      setErr(
-        "You have used all 2 hints (2/2). Ask Gemini any question or switch to Solve & explain to keep working through the problem.",
-      );
-      return;
-    }
-
     const requestKind: RequestKind =
-      overrideKind ??
-      (activeMode === "solve"
-        ? "solve"
-        : isExplicitHintRequest(text) && !hintsExhausted
-          ? "hint"
-          : "chat");
+      overrideKind ?? (activeMode === "check" ? "check" : "chat");
 
     stickToBottom.current = true;
 
@@ -389,8 +386,9 @@ export function AiChat({
           message: text,
           chatMode: activeMode,
           requestKind,
-          aiHintsUsed,
-          previousInteractionId: interactionId,
+          problemStatement: problemStatement?.trim() || undefined,
+          analysisSummary: analysisSummary?.trim() || undefined,
+          hintsUnlocked,
           history: historyForApi,
           workspace,
         }),
@@ -424,9 +422,6 @@ export function AiChat({
         const payload = JSON.parse(dataLine.slice(6));
         if (payload.type === "meta" && payload.model) {
           resolvedModel = payload.model;
-          if (typeof payload.hintsUsed === "number") {
-            onAiHintsChange(payload.hintsUsed);
-          }
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -449,12 +444,6 @@ export function AiChat({
             ),
           );
         } else if (payload.type === "done") {
-          if (payload.interactionId) {
-            setInteractionId(payload.interactionId);
-          }
-          if (typeof payload.hintsUsed === "number") {
-            onAiHintsChange(payload.hintsUsed);
-          }
           if (payload.model) {
             resolvedModel = payload.model;
             setMessages((prev) =>
@@ -513,13 +502,18 @@ export function AiChat({
     }
   }
 
+  const hasAttempt = Boolean(workspace?.attempt?.trim());
+  const activeContextLabel = problemTitle
+    ? `${problemTitle}${hasAttempt ? " · Draft attached" : ""}`
+    : "Paste a problem on the left to ground hints";
+
   return (
     <div className="ai-chat">
       <div className="ai-toolbar">
         <div
           className="ai-style-toggle"
           role="group"
-          aria-label="Gemini coaching style"
+          aria-label="Coaching mode"
         >
           <button
             type="button"
@@ -527,39 +521,19 @@ export function AiChat({
             disabled={streaming}
             onClick={() => setChatMode("guide")}
           >
-            Guide
+            Hint Coach
           </button>
           <button
             type="button"
-            aria-pressed={chatMode === "solve"}
+            aria-pressed={chatMode === "check"}
             disabled={streaming}
-            onClick={() => setChatMode("solve")}
+            onClick={() => setChatMode("check")}
           >
-            Solve
+            Check Attempt
           </button>
         </div>
         <div className="ai-toolbar-meta">
-          <button
-            type="button"
-            className={"ai-hint-btn " + (hintsExhausted ? "is-exhausted" : "")}
-            disabled={streaming || hintsExhausted}
-            onClick={() =>
-              sendMessage(
-                "Give me a targeted hint for my current step without spoiling the final answer.",
-                "guide",
-                "hint",
-              )
-            }
-            title={
-              hintsExhausted
-                ? "All 2 hints used for this run — ask AI to solve or check your work"
-                : `Use 1 of ${MAX_AI_HINTS} allowed hints`
-            }
-          >
-            {hintsExhausted
-              ? `Hints 2/2`
-              : `Hint (${hintsRemaining} left)`}
-          </button>
+          <span className="hints-only-pill">No Full Spoilers</span>
           <button
             type="button"
             className={"ai-clear " + (customKey ? "ai-key-active" : "")}
@@ -574,7 +548,7 @@ export function AiChat({
               type="button"
               className="ai-clear"
               onClick={clearChat}
-              title="Clear AI conversation"
+              title="Clear conversation"
             >
               Clear
             </button>
@@ -618,36 +592,29 @@ export function AiChat({
       >
         <div className="bubble ai-welcome">
           <label>
-            Midpoint AI <small className="gemini-tag">Gemini</small>
+            Midpoint AI <small className="gemini-tag">Hint-First Coach</small>
           </label>
           <p>
-            Ask any question about binary search, test your{" "}
-            <strong>Range Sketch</strong> pointers or{" "}
-            <strong>Trace Notebook</strong>, or switch to{" "}
-            <strong>Solve &amp; explain</strong> for a full step-by-step
-            walkthrough and JavaScript code. Synced with your Gemini quota —
-            unlimited practice questions.
+            Submit any <strong>Problem Statement</strong> on the left. Instead
+            of dumping the full answer, I will guide you with{" "}
+            <strong>targeted hints</strong>, clarify constraints, and inspect
+            your own attempt or code so you solve it yourself.
           </p>
         </div>
 
         {messages.length === 0 && (
-          <div className="ai-starters" aria-label="Suggested questions">
-            {STARTER_PROMPTS.map((item) => {
-              const disabledHint = item.kind === "hint" && hintsExhausted;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  className="ai-chip"
-                  disabled={streaming || disabledHint}
-                  onClick={() =>
-                    sendMessage(item.prompt, item.mode, item.kind)
-                  }
-                >
-                  {disabledHint ? "Hints used (2/2)" : item.label}
-                </button>
-              );
-            })}
+          <div className="ai-starters" aria-label="Suggested hint prompts">
+            {STARTER_PROMPTS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                className="ai-chip"
+                disabled={streaming}
+                onClick={() => sendMessage(item.prompt, item.mode, item.kind)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -661,11 +628,9 @@ export function AiChat({
               {m.role === "assistant" && (
                 <small className="gemini-tag">
                   {formatModelLabel(m.model)} ·{" "}
-                  {m.kind === "hint"
-                    ? "Hint"
-                    : m.mode === "solve"
-                      ? "Solve"
-                      : "Coach"}
+                  {m.kind === "check" || m.mode === "check"
+                    ? "Check"
+                    : "Hint Coach"}
                 </small>
               )}
             </label>
@@ -680,7 +645,7 @@ export function AiChat({
                   <i />
                   <i />
                 </span>
-                Gemini is thinking…
+                Thinking through a hint…
               </p>
             )}
           </div>
@@ -694,7 +659,7 @@ export function AiChat({
       )}
 
       <div className="dock ai-dock">
-        <label htmlFor="ai-chat-input">Ask Gemini AI</label>
+        <label htmlFor="ai-chat-input">Ask for a hint or check your idea</label>
         <textarea
           id="ai-chat-input"
           ref={textareaRef}
@@ -702,7 +667,7 @@ export function AiChat({
           maxLength={4000}
           value={input}
           disabled={streaming}
-          placeholder="Ask anything about binary search, midpoints, your pointers, or how to solve 31…"
+          placeholder="Ask about a constraint, share your approach, or request a hint…"
           onChange={(e) => {
             setInput(e.target.value);
             resizeTextarea(e.target);
@@ -720,9 +685,7 @@ export function AiChat({
         />
         <div className="sendrow">
           <small>
-            {streaming
-              ? "Streaming from Gemini…"
-              : `${pointerSummary}${filledRows > 0 ? ` · ${filledRows} trace` : ""} · ${hintsRemaining}/2 hints`}
+            {streaming ? "Streaming hint…" : activeContextLabel}
           </small>
           <div className="ai-send-actions">
             {streaming ? (
@@ -740,25 +703,12 @@ export function AiChat({
                 disabled={!input.trim()}
                 onClick={() => sendMessage()}
               >
-                Ask AI <span>✦</span>
+                Get Hint <span>✦</span>
               </button>
             )}
           </div>
         </div>
       </div>
-
-      {onSwitchToGraded && (
-        <div className="solutionrow ai-footer-row">
-          <small>Ready to verify your explanation in 3 turns?</small>
-          <button
-            type="button"
-            className="ask-ai-link"
-            onClick={onSwitchToGraded}
-          >
-            Open Graded Practice →
-          </button>
-        </div>
-      )}
     </div>
   );
 }

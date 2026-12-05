@@ -33,9 +33,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: "Midpoint — Binary Search Studio & Gemini AI Coach",
+  title: "Midpoint — AI Problem Analyzer & Hint-First Coach",
   description:
-    "Master binary search through tactile pointer sketching, a 2-hint Gemini AI coach, Socratic verification, and a sandboxed JavaScript code lab.",
+    "Submit any problem statement to Midpoint AI Analyzer and receive structured, progressive hints — never full spoilers — so you solve it yourself.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

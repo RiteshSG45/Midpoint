@@ -3,8 +3,6 @@ import {
   buildCoachInstruction,
   chatRequestSchema,
   formatTurnInput,
-  isExplicitHintRequest,
-  MAX_AI_HINTS,
   resolveModelChain,
   type ChatRequest,
   type RequestKind,
@@ -42,36 +40,26 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid chat request." }, { status: 400 });
   }
 
-  const wantsHint =
-    body.requestKind === "hint" || isExplicitHintRequest(body.message);
-  if (body.requestKind === "hint" && body.aiHintsUsed >= MAX_AI_HINTS) {
-    return Response.json(
-      {
-        error:
-          "You have used all 2 hints for this run. You can still ask Gemini to check your attempt or solve the problem.",
-      },
-      { status: 400 },
-    );
-  }
-
   const effectiveKind: RequestKind =
-    wantsHint && body.aiHintsUsed < MAX_AI_HINTS
-      ? "hint"
-      : body.chatMode === "solve" || body.requestKind === "solve"
-        ? "solve"
+    body.requestKind !== "chat"
+      ? body.requestKind
+      : body.chatMode === "check"
+        ? "check"
         : "chat";
-  const nextHintsUsed =
-    effectiveKind === "hint"
-      ? Math.min(MAX_AI_HINTS, body.aiHintsUsed + 1)
-      : body.aiHintsUsed;
 
   const ai = new GoogleGenAI({ apiKey });
   const models = resolveModelChain();
   const systemInstruction = buildCoachInstruction(body.chatMode, {
     requestKind: effectiveKind,
-    aiHintsUsed: body.aiHintsUsed,
+    problemStatement: body.problemStatement,
+    analysisSummary: body.analysisSummary,
+    hintsUnlocked: body.hintsUnlocked,
   });
-  const turnInput = formatTurnInput(body.message, body.workspace);
+  const turnInput = formatTurnInput(
+    body.message,
+    body.workspace,
+    body.problemStatement,
+  );
   const history = (body.history ?? []).slice(-16);
 
   const contents = [
@@ -96,7 +84,6 @@ export async function POST(req: Request) {
       let sawRateLimit = false;
       let authError = false;
 
-      // Send an immediate comment heartbeat so proxies flush headers right away.
       controller.enqueue(encoder.encode(": connected\n\n"));
 
       for (const candidateModel of models) {
@@ -106,7 +93,6 @@ export async function POST(req: Request) {
         const onClientAbort = () => attemptAbort.abort();
         req.signal.addEventListener("abort", onClientAbort, { once: true });
 
-        // Guard against stalled first-token responses so we can fail over quickly.
         let gotChunk = false;
         const firstTokenTimer = setTimeout(() => {
           if (!gotChunk) attemptAbort.abort();
@@ -143,7 +129,6 @@ export async function POST(req: Request) {
                   type: "meta",
                   model: activeModel,
                   requestKind: effectiveKind,
-                  hintsUsed: nextHintsUsed,
                 });
               }
               emittedText = true;
@@ -168,7 +153,6 @@ export async function POST(req: Request) {
             break;
           }
 
-          // If text already started streaming for this model, stop rather than mixing models.
           if (emittedText) break;
         }
       }
@@ -191,7 +175,6 @@ export async function POST(req: Request) {
             type: "done",
             model: activeModel,
             requestKind: effectiveKind,
-            hintsUsed: nextHintsUsed,
           });
         }
       }

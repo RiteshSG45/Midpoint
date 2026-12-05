@@ -1,15 +1,47 @@
 "use client";
 import { useEffect, useState } from "react";
-import { card, trace } from "../lib/card";
 
-const STEP_NOTES = [
-  "arr[4] = 23 < 31 — discard left half, set low = 5",
-  "arr[6] = 38 > 31 — discard right half, set high = 5",
-  "arr[5] = 31 === 31 — target locked in 3 inspections",
+const ANALYZER_DEMOS = [
+  {
+    title: "Binary Search (Target 31)",
+    pattern: "Binary Search",
+    difficulty: "Foundational",
+    statement:
+      "Find the index of 31 in sorted array [3, 8, 12, 17, 23, 31, 38, 42, 56] in O(log n) time.",
+    hints: [
+      { level: "01", label: "Intuition", text: "Since the array is sorted, inspecting the midpoint lets you discard half at once." },
+      { level: "02", label: "Core Move", text: "Compare arr[mid] with 31: if smaller, move low past mid; if larger, move high below mid." },
+      { level: "03", label: "Boundary", text: "Loop while low <= high so the single-element interval [5..5] is still checked." },
+    ],
+  },
+  {
+    title: "Two Sum",
+    pattern: "Hash Map Lookup",
+    difficulty: "Foundational",
+    statement:
+      "Given nums and target, return two distinct indices whose values sum to target in < O(n^2).",
+    hints: [
+      { level: "01", label: "Intuition", text: "At each element x, you already know the exact partner value you need: target - x." },
+      { level: "02", label: "Core Move", text: "Store previously seen values and their indices as you scan left to right." },
+      { level: "03", label: "Boundary", text: "Check for the complement before inserting the current index so an element never pairs with itself." },
+    ],
+  },
+  {
+    title: "Longest Unique Substring",
+    pattern: "Sliding Window",
+    difficulty: "Intermediate",
+    statement:
+      "Find the length of the longest contiguous substring of s without repeating characters.",
+    hints: [
+      { level: "01", label: "Intuition", text: "Track a contiguous window [left..right] that expands whenever the next character is fresh." },
+      { level: "02", label: "Core Move", text: "When a duplicate appears at right, advance left just past its previous occurrence." },
+      { level: "03", label: "Boundary", text: "Never move left backwards when updating from older characters outside the current window." },
+    ],
+  },
 ];
 
 export function HeroMotion() {
-  const [step, setStep] = useState(0);
+  const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -20,50 +52,45 @@ export function HeroMotion() {
     ) {
       return;
     }
-    const id = window.setInterval(() => {
-      setStep((prev) => (prev + 1) % trace.length);
-    }, 2400);
-    return () => window.clearInterval(id);
+    const timer = window.setInterval(() => {
+      setIdx((prev) => (prev + 1) % ANALYZER_DEMOS.length);
+    }, 3400);
+    return () => window.clearInterval(timer);
   }, [paused]);
 
-  const [low, high, mid, val] = trace[step];
-  const n = card.array.length;
-  const leftPct = (low / n) * 100;
-  const widthPct = ((high - low + 1) / n) * 100;
-  const midPct = ((mid + 0.5) / n) * 100;
-  const found = val === card.target;
+  const active = ANALYZER_DEMOS[idx];
 
   return (
     <div
       className="hero-motion"
       data-paused={paused}
-      aria-label="Animated binary search bisection preview"
+      aria-label="Animated AI Problem Analyzer preview"
     >
       <div className="hm-top">
         <div className="hm-title">
           <span className="hm-pulse" aria-hidden="true" />
-          <span>LIVE BISECTION TRACE</span>
+          <span>AI PROBLEM ANALYZER</span>
         </div>
         <div className="hm-controls">
-          <div className="hm-steps" role="group" aria-label="Trace step">
-            {trace.map((_, idx) => (
+          <div className="hm-steps" role="group" aria-label="Sample problem">
+            {ANALYZER_DEMOS.map((item, i) => (
               <button
-                key={idx}
+                key={item.title}
                 type="button"
-                className={idx === step ? "is-active" : ""}
+                className={i === idx ? "is-active" : ""}
                 onClick={() => {
                   setPaused(true);
-                  setStep(idx);
+                  setIdx(i);
                 }}
               >
-                0{idx + 1}
+                0{i + 1}
               </button>
             ))}
           </div>
           <button
             type="button"
             className="hm-pause"
-            aria-label={paused ? "Play trace preview" : "Pause trace preview"}
+            aria-label={paused ? "Play preview" : "Pause preview"}
             onClick={() => setPaused((p) => !p)}
           >
             {paused ? "▶" : "Ⅱ"}
@@ -71,125 +98,29 @@ export function HeroMotion() {
         </div>
       </div>
 
-      <div className="hm-svg-stage" aria-hidden="true">
-        <svg viewBox="0 0 360 112" className="hm-svg">
-          <defs>
-            <linearGradient id="hm-beam" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#56f0c8" stopOpacity="0.15" />
-              <stop offset="50%" stopColor="#56f0c8" stopOpacity="0.9" />
-              <stop offset="100%" stopColor="#ffad78" stopOpacity="0.35" />
-            </linearGradient>
-            <radialGradient id="hm-halo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#56f0c8" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#56f0c8" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <g className="hm-gridlines" stroke="rgba(148,176,220,0.12)" strokeWidth="1">
-            <line x1="0" y1="28" x2="360" y2="28" />
-            <line x1="0" y1="56" x2="360" y2="56" />
-            <line x1="0" y1="84" x2="360" y2="84" />
-          </g>
-          <circle
-            cx={(midPct / 100) * 360}
-            cy="56"
-            r="52"
-            fill="url(#hm-halo)"
-            className="hm-svg-move"
-          />
-          <path
-            d={`M ${(leftPct / 100) * 360 + 8} 96 Q ${(midPct / 100) * 360} 18 ${((leftPct + widthPct) / 100) * 360 - 8} 96`}
-            fill="none"
-            stroke="url(#hm-beam)"
-            strokeWidth="2"
-            strokeDasharray="5 5"
-            className="hm-arc"
-          />
-          <line
-            x1={(midPct / 100) * 360}
-            y1="14"
-            x2={(midPct / 100) * 360}
-            y2="104"
-            stroke={found ? "#56f0c8" : "#ffad78"}
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-            className="hm-svg-move"
-          />
-          <circle
-            cx={(midPct / 100) * 360}
-            cy="56"
-            r="6"
-            fill={found ? "#56f0c8" : "#ffad78"}
-            className="hm-svg-move"
-          />
-        </svg>
+      <div className="hm-problem-box">
+        <div className="hm-problem-meta">
+          <span>INPUT PROBLEM STATEMENT</span>
+          <b>{active.pattern}</b>
+        </div>
+        <p>{active.statement}</p>
       </div>
 
-      <div className="hm-array">
-        {card.array.map((v, i) => {
-          const isMid = i === mid;
-          const inRange = i >= low && i <= high;
-          const tags: string[] = [];
-          if (i === low) tags.push("L");
-          if (i === mid) tags.push("M");
-          if (i === high) tags.push("H");
-          return (
-            <div
-              key={i}
-              className={
-                "hm-cell " +
-                (isMid ? (found ? "is-found" : "is-mid") : inRange ? "is-in" : "is-out")
-              }
-            >
-              <b>{v}</b>
-              <small>{i}</small>
-              <span>{tags.join("·")}</span>
+      <div className="hm-hints-stack">
+        {active.hints.map((h) => (
+          <div className="hm-hint-row" key={h.level}>
+            <span className="hm-hint-lvl">Hint {h.level}</span>
+            <div>
+              <strong>{h.label}</strong>
+              <p>{h.text}</p>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
 
-      <div className="hm-bracket-track" aria-hidden="true">
-        <div
-          className="hm-bracket-fill"
-          style={{
-            left: `${leftPct}%`,
-            width: `${widthPct}%`,
-          }}
-        />
-        <i
-          className="hm-bracket-dot"
-          style={{ left: `${midPct}%` }}
-        />
-      </div>
-
-      <div className="hm-readout">
-        <div className="hm-pointers">
-          <span>
-            low <b>{low}</b>
-          </span>
-          <span>
-            mid <b>{mid}</b>
-          </span>
-          <span>
-            high <b>{high}</b>
-          </span>
-          <span className="hm-target-pill">target 31</span>
-        </div>
-        <p>{STEP_NOTES[step]}</p>
-      </div>
-
-      <div className="hm-compare">
-        <div>
-          <span>Binary Search · O(log n)</span>
-          <b>3 checks</b>
-        </div>
-        <div className="hm-bars" aria-hidden="true">
-          <i className="hm-bar-fast" style={{ width: "33%" }} />
-          <i className="hm-bar-slow" style={{ width: "67%" }} />
-        </div>
-        <div className="hm-compare-sub">
-          <span>vs Linear Scan: 6 checks to reach 31</span>
-        </div>
+      <div className="hm-lock-footer">
+        <span className="hm-lock-pill">Full solution locked</span>
+        <small>User solves independently with progressive hints</small>
       </div>
     </div>
   );
