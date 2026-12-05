@@ -39,6 +39,7 @@ export default function LabPage() {
   const [runVersion, setRunVersion] = useState(0);
   const [checked, setChecked] = useState<string[]>([]);
   const [tutorTab, setTutorTab] = useState<"socratic" | "ai">("ai");
+  const [aiHintsUsed, setAiHintsUsed] = useState(0);
   const [sketch, setSketch] = useState<Sketch>({
     Low: null,
     Mid: null,
@@ -81,6 +82,7 @@ export default function LabPage() {
     setSubmittedBook(null);
     setSketch({ Low: null, Mid: null, High: null });
     setCodeDraft("");
+    setAiHintsUsed(0);
     locked.current = false;
     setState(null);
     setSig(null);
@@ -188,7 +190,10 @@ export default function LabPage() {
               </em>
             </span>
             <span>
-              Hints <b>{hints} / 2</b>
+              Graded Hints <b>{hints} / 2</b>
+            </span>
+            <span>
+              AI Hints <b>{aiHintsUsed} / 2</b>
             </span>
             <span>
               Clarification{" "}
@@ -319,6 +324,8 @@ export default function LabPage() {
                   done,
                   codeLabSource: codeDraft || undefined,
                 }}
+                aiHintsUsed={aiHintsUsed}
+                onAiHintsChange={setAiHintsUsed}
                 onSwitchToGraded={() => setTutorTab("socratic")}
               />
             </div>

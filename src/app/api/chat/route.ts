@@ -3,8 +3,11 @@ import {
   buildCoachInstruction,
   chatRequestSchema,
   formatTurnInput,
+  isExplicitHintRequest,
+  MAX_AI_HINTS,
   resolveModelChain,
   type ChatRequest,
+  type RequestKind,
 } from "../../../lib/aiCoach";
 
 export const runtime = "nodejs";
@@ -39,9 +42,35 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid chat request." }, { status: 400 });
   }
 
+  const wantsHint =
+    body.requestKind === "hint" || isExplicitHintRequest(body.message);
+  if (body.requestKind === "hint" && body.aiHintsUsed >= MAX_AI_HINTS) {
+    return Response.json(
+      {
+        error:
+          "You have used all 2 hints for this run. You can still ask Gemini to check your attempt or solve the problem.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const effectiveKind: RequestKind =
+    wantsHint && body.aiHintsUsed < MAX_AI_HINTS
+      ? "hint"
+      : body.chatMode === "solve" || body.requestKind === "solve"
+        ? "solve"
+        : "chat";
+  const nextHintsUsed =
+    effectiveKind === "hint"
+      ? Math.min(MAX_AI_HINTS, body.aiHintsUsed + 1)
+      : body.aiHintsUsed;
+
   const ai = new GoogleGenAI({ apiKey });
   const models = resolveModelChain();
-  const systemInstruction = buildCoachInstruction(body.chatMode);
+  const systemInstruction = buildCoachInstruction(body.chatMode, {
+    requestKind: effectiveKind,
+    aiHintsUsed: body.aiHintsUsed,
+  });
   const turnInput = formatTurnInput(body.message, body.workspace);
   const history = (body.history ?? []).slice(-16);
 
@@ -110,7 +139,12 @@ export async function POST(req: Request) {
               }
               if (!sentMeta) {
                 sentMeta = true;
-                sendEvent({ type: "meta", model: activeModel });
+                sendEvent({
+                  type: "meta",
+                  model: activeModel,
+                  requestKind: effectiveKind,
+                  hintsUsed: nextHintsUsed,
+                });
               }
               emittedText = true;
               sendEvent({ type: "delta", text: chunk.text });
@@ -153,7 +187,12 @@ export async function POST(req: Request) {
               : "Gemini AI did not return a response in time. Please try again.",
           });
         } else {
-          sendEvent({ type: "done", model: activeModel });
+          sendEvent({
+            type: "done",
+            model: activeModel,
+            requestKind: effectiveKind,
+            hintsUsed: nextHintsUsed,
+          });
         }
       }
 

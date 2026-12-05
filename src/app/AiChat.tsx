@@ -1,19 +1,32 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ChatMode, ChatRequest } from "../lib/aiCoach";
+import {
+  isExplicitHintRequest,
+  MAX_AI_HINTS,
+  type ChatMode,
+  type ChatRequest,
+  type RequestKind,
+} from "../lib/aiCoach";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
   mode?: ChatMode;
+  kind?: RequestKind;
   model?: string;
 }
 
-const STARTER_PROMPTS: { label: string; prompt: string; mode?: ChatMode }[] = [
+const STARTER_PROMPTS: {
+  label: string;
+  prompt: string;
+  mode?: ChatMode;
+  kind?: RequestKind;
+}[] = [
   {
-    label: "How do I start?",
-    prompt: "How should I start finding 31 in this sorted array?",
+    label: "Get a hint",
+    prompt: "Give me a helpful hint for my next step on this problem.",
+    kind: "hint",
   },
   {
     label: "Check my pointers",
@@ -26,15 +39,11 @@ const STARTER_PROMPTS: { label: string; prompt: string; mode?: ChatMode }[] = [
       "Why do we compute mid = floor((low + high) / 2), and why update low = mid + 1 or high = mid - 1?",
   },
   {
-    label: "What if target is absent?",
-    prompt:
-      "How does binary search behave if we search for a target not in the array, like 20 or 100?",
-  },
-  {
     label: "Solve + JS code",
     prompt:
       "Walk me through the full trace table for target 31 and show a clean JavaScript binarySearch(arr, target) implementation.",
     mode: "solve",
+    kind: "solve",
   },
 ];
 
@@ -211,9 +220,13 @@ const KEY_STORAGE = "midpoint.userGeminiKey";
 
 export function AiChat({
   workspace,
+  aiHintsUsed,
+  onAiHintsChange,
   onSwitchToGraded,
 }: {
   workspace: ChatRequest["workspace"];
+  aiHintsUsed: number;
+  onAiHintsChange: (count: number) => void;
   onSwitchToGraded?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -298,14 +311,34 @@ export function AiChat({
     setStreaming(false);
   }
 
+  const hintsRemaining = Math.max(0, MAX_AI_HINTS - aiHintsUsed);
+  const hintsExhausted = hintsRemaining === 0;
+
   async function sendMessage(
     overrideText?: string,
     overrideMode?: ChatMode,
+    overrideKind?: RequestKind,
   ) {
     const text = (overrideText ?? input).trim();
     if (!text || streaming) return;
     const activeMode = overrideMode ?? chatMode;
     if (overrideMode) setChatMode(overrideMode);
+
+    if (overrideKind === "hint" && hintsExhausted) {
+      setErr(
+        "You have used all 2 hints (2/2). Ask Gemini any question or switch to Solve & explain to keep working through the problem.",
+      );
+      return;
+    }
+
+    const requestKind: RequestKind =
+      overrideKind ??
+      (activeMode === "solve"
+        ? "solve"
+        : isExplicitHintRequest(text) && !hintsExhausted
+          ? "hint"
+          : "chat");
+
     stickToBottom.current = true;
 
     const userMsg: ChatMessage = {
@@ -322,7 +355,13 @@ export function AiChat({
     setMessages((prev) => [
       ...prev,
       userMsg,
-      { id: assistantId, role: "assistant", text: "", mode: activeMode },
+      {
+        id: assistantId,
+        role: "assistant",
+        text: "",
+        mode: activeMode,
+        kind: requestKind,
+      },
     ]);
     if (!overrideText) {
       setInput("");
@@ -349,6 +388,8 @@ export function AiChat({
         body: JSON.stringify({
           message: text,
           chatMode: activeMode,
+          requestKind,
+          aiHintsUsed,
           previousInteractionId: interactionId,
           history: historyForApi,
           workspace,
@@ -383,9 +424,18 @@ export function AiChat({
         const payload = JSON.parse(dataLine.slice(6));
         if (payload.type === "meta" && payload.model) {
           resolvedModel = payload.model;
+          if (typeof payload.hintsUsed === "number") {
+            onAiHintsChange(payload.hintsUsed);
+          }
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === assistantId ? { ...m, model: resolvedModel } : m,
+              m.id === assistantId
+                ? {
+                    ...m,
+                    model: resolvedModel,
+                    kind: payload.requestKind ?? m.kind,
+                  }
+                : m,
             ),
           );
         } else if (payload.type === "delta" && payload.text) {
@@ -401,6 +451,9 @@ export function AiChat({
         } else if (payload.type === "done") {
           if (payload.interactionId) {
             setInteractionId(payload.interactionId);
+          }
+          if (typeof payload.hintsUsed === "number") {
+            onAiHintsChange(payload.hintsUsed);
           }
           if (payload.model) {
             resolvedModel = payload.model;
@@ -474,7 +527,7 @@ export function AiChat({
             disabled={streaming}
             onClick={() => setChatMode("guide")}
           >
-            Guide me
+            Guide &amp; Ask
           </button>
           <button
             type="button"
@@ -486,6 +539,27 @@ export function AiChat({
           </button>
         </div>
         <div className="ai-toolbar-meta">
+          <button
+            type="button"
+            className={"ai-hint-btn " + (hintsExhausted ? "is-exhausted" : "")}
+            disabled={streaming || hintsExhausted}
+            onClick={() =>
+              sendMessage(
+                "Give me a targeted hint for my current step without spoiling the final answer.",
+                "guide",
+                "hint",
+              )
+            }
+            title={
+              hintsExhausted
+                ? "All 2 hints used for this run — ask AI to solve or check your work"
+                : `Use 1 of ${MAX_AI_HINTS} allowed hints`
+            }
+          >
+            {hintsExhausted
+              ? `Hints 2/2 used`
+              : `Get Hint (${hintsRemaining} left)`}
+          </button>
           <span className="ai-context-pill" title="Live state shared with Gemini">
             {pointerSummary}
             {filledRows > 0 ? ` · ${filledRows} trace` : ""}
@@ -562,17 +636,22 @@ export function AiChat({
 
         {messages.length === 0 && (
           <div className="ai-starters" aria-label="Suggested questions">
-            {STARTER_PROMPTS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="ai-chip"
-                disabled={streaming}
-                onClick={() => sendMessage(item.prompt, item.mode)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {STARTER_PROMPTS.map((item) => {
+              const disabledHint = item.kind === "hint" && hintsExhausted;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  className="ai-chip"
+                  disabled={streaming || disabledHint}
+                  onClick={() =>
+                    sendMessage(item.prompt, item.mode, item.kind)
+                  }
+                >
+                  {disabledHint ? "Hints used (2/2)" : item.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -586,7 +665,11 @@ export function AiChat({
               {m.role === "assistant" && (
                 <small className="gemini-tag">
                   {formatModelLabel(m.model)} ·{" "}
-                  {m.mode === "solve" ? "Solve" : "Guide"}
+                  {m.kind === "hint"
+                    ? "Hint"
+                    : m.mode === "solve"
+                      ? "Solve"
+                      : "Coach"}
                 </small>
               )}
             </label>
@@ -643,7 +726,9 @@ export function AiChat({
           <small>
             {streaming
               ? "Streaming from Gemini…"
-              : "Answers any question · Shift + Enter for a new line"}
+              : hintsExhausted
+                ? "2/2 hints used · Chat & Solve stay open"
+                : `${hintsRemaining}/2 hints left · Shift + Enter for new line`}
           </small>
           <div className="ai-send-actions">
             {streaming ? (

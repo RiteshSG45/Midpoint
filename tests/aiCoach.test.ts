@@ -5,6 +5,8 @@ import {
   chatRequestSchema,
   formatTurnInput,
   formatWorkspaceContext,
+  isExplicitHintRequest,
+  MAX_AI_HINTS,
   resolveChatModel,
   resolveModelChain,
 } from "../src/lib/aiCoach";
@@ -47,7 +49,7 @@ describe("aiCoach", () => {
       expect(prompt).toContain("low = mid");
     }
 
-    expect(guide).toContain("COACHING MODE: GUIDE ME");
+    expect(guide).toContain("COACHING MODE: GUIDE & ASK");
     expect(solve).toContain("COACHING MODE: SOLVE & EXPLAIN");
   });
 
@@ -112,5 +114,41 @@ describe("aiCoach", () => {
     expect(res.status).toBe(503);
     const body = await res.json();
     expect(body.error).toContain("Gemini API key");
+  });
+
+  it("enforces at most 2 AI hints while keeping normal solving open", async () => {
+    expect(MAX_AI_HINTS).toBe(2);
+    expect(isExplicitHintRequest("Give me a hint please")).toBe(true);
+    expect(isExplicitHintRequest("Explain O(log n) time complexity")).toBe(
+      false,
+    );
+
+    const hint1Prompt = buildCoachInstruction("guide", {
+      requestKind: "hint",
+      aiHintsUsed: 0,
+    });
+    expect(hint1Prompt).toContain("GRANTING HINT 1 OF 2");
+
+    const exhaustedPrompt = buildCoachInstruction("guide", {
+      requestKind: "chat",
+      aiHintsUsed: 2,
+    });
+    expect(exhaustedPrompt).toContain("2 / 2 HINTS USED (0 REMAINING)");
+
+    vi.stubEnv("GEMINI_API_KEY", "fixture-key");
+    const blocked = await chatPost(
+      new Request("http://test/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: "Give me another hint",
+          chatMode: "guide",
+          requestKind: "hint",
+          aiHintsUsed: 2,
+        }),
+      }),
+    );
+    expect(blocked.status).toBe(400);
+    const data = await blocked.json();
+    expect(data.error).toContain("all 2 hints");
   });
 });

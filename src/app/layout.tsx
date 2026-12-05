@@ -1,19 +1,26 @@
 import {
-  Instrument_Serif,
+  Inter,
   JetBrains_Mono,
-  Plus_Jakarta_Sans,
+  Newsreader,
+  Space_Grotesk,
 } from "next/font/google";
 import "./style.css";
 
-const sans = Plus_Jakarta_Sans({
+const display = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const sans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const serif = Instrument_Serif({
+const serif = Newsreader({
   subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "500"],
   style: ["normal", "italic"],
   variable: "--font-serif",
   display: "swap",
@@ -26,16 +33,16 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: "Midpoint — Binary Search Studio & Gemini AI Tutor",
+  title: "Midpoint — Binary Search Studio & Gemini AI Coach",
   description:
-    "Master binary search through tactile pointer sketching, live Gemini AI coaching, Socratic verification, and a sandboxed JavaScript code lab.",
+    "Master binary search through tactile pointer sketching, a 2-hint Gemini AI coach, Socratic verification, and a sandboxed JavaScript code lab.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${serif.variable} ${mono.variable}`}
+      className={`${display.variable} ${sans.variable} ${serif.variable} ${mono.variable}`}
     >
       <body>{children}</body>
     </html>
