@@ -81,7 +81,7 @@ export default function HomePage() {
             </h1>
             <p className="home-lead">
               Paste any Problem Statement into Midpoint. Instead of handing out
-              the full solution, our Gemini-powered AI Analyzer breaks down the
+              the full solution, our in-house AI Analyzer breaks down the
               pattern, constraints, and progressive hints so you build real
               problem-solving mastery.
             </p>

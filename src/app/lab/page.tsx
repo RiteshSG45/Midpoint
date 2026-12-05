@@ -28,7 +28,6 @@ export default function LabPage() {
   const [analyzeErr, setAnalyzeErr] = useState("");
   const [hintsUnlocked, setHintsUnlocked] = useState(0);
   const [attemptText, setAttemptText] = useState("");
-  const [customKey, setCustomKey] = useState("");
 
   // Optional Binary Search Practice Lab state (for the built-in interactive exercise)
   const [tutorTab, setTutorTab] = useState<"ai" | "socratic">("ai");
@@ -87,14 +86,9 @@ export default function LabPage() {
     setAnalyzing(true);
     setAnalyzeErr("");
     try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (customKey.trim()) headers["x-gemini-api-key"] = customKey.trim();
-
       const res = await fetch("/api/analyze", {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ problemStatement: text }),
       });
       const data = await res.json();
@@ -448,7 +442,7 @@ export default function LabPage() {
                 <div>
                   <div className="eyebrow">
                     {tutorTab === "ai"
-                      ? "Gemini Hint Coach"
+                      ? "Midpoint Hint Engine"
                       : "Binary Search Check"}
                   </div>
                   <h2>
@@ -486,8 +480,6 @@ export default function LabPage() {
                 problemTitle={analysis?.title}
                 analysisSummary={analysisSummary}
                 hintsUnlocked={hintsUnlocked}
-                customKey={customKey}
-                onCustomKeyChange={setCustomKey}
                 workspace={{
                   attempt: attemptText || undefined,
                   pointers: sketch,
@@ -514,7 +506,7 @@ export default function LabPage() {
                   <div className={"bubble " + m.role} key={i}>
                     <label>{m.badge}</label>
                     {m.personalized && (
-                      <small className="gemini-tag">Gemini</small>
+                      <small className="gemini-tag">Midpoint AI</small>
                     )}
                     {m.role === "tutor" &&
                       fallbackTurns.includes(Math.floor(i / 2) + 1) && (

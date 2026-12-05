@@ -99,14 +99,6 @@ describe("Practice runs", () => {
       /index 5|system prompt|low|high/,
     );
   });
-  it.each([500, 429])("labels provider failure %s", async (status) => {
-    vi.stubEnv("GEMINI_API_KEY", "mock");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("", { status })),
-    );
-    expect((await tutor(fresh(), "linear scan")).meta.usedFallback).toBe(true);
-  });
   it("starts a clean independent run", async () => {
     const old = (await tutor(fresh(), "", true)).updatedState;
     const s = fresh();
@@ -122,35 +114,6 @@ describe("Practice runs", () => {
       evidenceExplanation: "",
       nextStep: "",
     });
-  });
-  it("uses valid structured model output and retries malformed output once", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "mock");
-    const parts = (text: string) =>
-      Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
-    const model = vi
-      .fn()
-      .mockResolvedValueOnce(parts("oops"))
-      .mockResolvedValueOnce(
-        parts(
-          JSON.stringify({
-            classification: "MISSING_INFO",
-            detectedMisconception: null,
-            clarifyingQuestion: "the answer is 5",
-            hintMessage: null,
-            redirectMessage: null,
-            evidenceSummary: "",
-            nextStepRecommendation: "",
-          }),
-        ),
-      );
-    vi.stubGlobal("fetch", model);
-    const r = await tutor(fresh(), "I tried");
-    expect(model).toHaveBeenCalledTimes(2);
-    expect(r.meta).toMatchObject({
-      usedFallback: false,
-      actionTaken: "CLARIFY",
-    });
-    expect(r.updatedState.messages.at(-1)?.text).not.toContain("5");
   });
   it("rejects finished and altered states at the API boundary", async () => {
     const submit = (sessionState: unknown, signature: string | null) =>

@@ -1,34 +1,10 @@
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import {
-  buildCoachInstruction,
   chatRequestSchema,
-  formatTurnInput,
-  resolveModelChain,
+  runMidpointHintCoach,
   type ChatRequest,
-  type RequestKind,
 } from "../../../lib/aiCoach";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
-
-function extractStatus(err: unknown): number | undefined {
-  if (err && typeof err === "object" && "status" in err) {
-    const status = (err as { status?: unknown }).status;
-    if (typeof status === "number") return status;
-  }
-  return undefined;
-}
-
 export async function POST(req: Request) {
-  const userKey = req.headers.get("x-gemini-api-key")?.trim();
-  const apiKey = userKey || process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    return Response.json(
-      { error: "Gemini API key is not configured on the server." },
-      { status: 503 },
-    );
-  }
-
   let body: ChatRequest;
   try {
     const raw = await req.text();
@@ -40,35 +16,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid chat request." }, { status: 400 });
   }
 
-  const effectiveKind: RequestKind =
-    body.requestKind !== "chat"
-      ? body.requestKind
-      : body.chatMode === "check"
-        ? "check"
-        : "chat";
-
-  const ai = new GoogleGenAI({ apiKey });
-  const models = resolveModelChain();
-  const systemInstruction = buildCoachInstruction(body.chatMode, {
-    requestKind: effectiveKind,
-    problemStatement: body.problemStatement,
-    analysisSummary: body.analysisSummary,
-    hintsUnlocked: body.hintsUnlocked,
-  });
-  const turnInput = formatTurnInput(
-    body.message,
-    body.workspace,
-    body.problemStatement,
-  );
-  const history = (body.history ?? []).slice(-16);
-
-  const contents = [
-    ...history.map((turn) => ({
-      role: turn.role === "assistant" ? ("model" as const) : ("user" as const),
-      parts: [{ text: turn.text }],
-    })),
-    { role: "user" as const, parts: [{ text: turnInput }] },
-  ];
+  const { reply, requestKind } = runMidpointHintCoach(body);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -79,106 +27,26 @@ export async function POST(req: Request) {
         );
       };
 
-      let emittedText = false;
-      let activeModel = models[0];
-      let sawRateLimit = false;
-      let authError = false;
+      sendEvent({
+        type: "meta",
+        model: "Midpoint AI",
+        requestKind,
+      });
 
-      controller.enqueue(encoder.encode(": connected\n\n"));
-
-      for (const candidateModel of models) {
+      const tokens = reply.match(/\S+\s*/g) ?? [reply];
+      for (const chunk of tokens) {
         if (req.signal.aborted) break;
-
-        const attemptAbort = new AbortController();
-        const onClientAbort = () => attemptAbort.abort();
-        req.signal.addEventListener("abort", onClientAbort, { once: true });
-
-        let gotChunk = false;
-        const firstTokenTimer = setTimeout(() => {
-          if (!gotChunk) attemptAbort.abort();
-        }, 12000);
-
-        try {
-          const thinkingLevel = candidateModel.startsWith("gemini-4")
-            ? ThinkingLevel.LOW
-            : ThinkingLevel.MINIMAL;
-
-          const streamResult = await ai.models.generateContentStream({
-            model: candidateModel,
-            contents,
-            config: {
-              systemInstruction,
-              thinkingConfig: { thinkingLevel },
-              abortSignal: attemptAbort.signal,
-            },
-          });
-
-          activeModel = candidateModel;
-          let sentMeta = false;
-
-          for await (const chunk of streamResult) {
-            if (req.signal.aborted) break;
-            if (chunk.text) {
-              if (!gotChunk) {
-                gotChunk = true;
-                clearTimeout(firstTokenTimer);
-              }
-              if (!sentMeta) {
-                sentMeta = true;
-                sendEvent({
-                  type: "meta",
-                  model: activeModel,
-                  requestKind: effectiveKind,
-                });
-              }
-              emittedText = true;
-              sendEvent({ type: "delta", text: chunk.text });
-            }
-          }
-
-          clearTimeout(firstTokenTimer);
-          req.signal.removeEventListener("abort", onClientAbort);
-
-          if (emittedText || req.signal.aborted) break;
-        } catch (err) {
-          clearTimeout(firstTokenTimer);
-          req.signal.removeEventListener("abort", onClientAbort);
-
-          if (req.signal.aborted) break;
-
-          const status = extractStatus(err);
-          if (status === 429) sawRateLimit = true;
-          if (status === 401 || status === 403) {
-            authError = true;
-            break;
-          }
-
-          if (emittedText) break;
-        }
+        sendEvent({ type: "delta", text: chunk });
+        await new Promise((r) => setTimeout(r, 10));
       }
 
       if (!req.signal.aborted) {
-        if (authError) {
-          sendEvent({
-            type: "error",
-            error: "The Gemini API key was rejected. Please check your key.",
-          });
-        } else if (!emittedText) {
-          sendEvent({
-            type: "error",
-            error: sawRateLimit
-              ? "Gemini quota rate limit reached across models. Please wait a few seconds and try again, or enter your own API key."
-              : "Gemini AI did not return a response in time. Please try again.",
-          });
-        } else {
-          sendEvent({
-            type: "done",
-            model: activeModel,
-            requestKind: effectiveKind,
-          });
-        }
+        sendEvent({
+          type: "done",
+          model: "Midpoint AI",
+          requestKind,
+        });
       }
-
       controller.close();
     },
   });

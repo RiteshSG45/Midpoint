@@ -1,4 +1,9 @@
-import type { Finding } from "./geminiFeedback";
+export interface Finding {
+  checkpoint: string;
+  status: "Demonstrated" | "Needs review";
+  quote: string;
+  observation: string;
+}
 export function fresh() {
   return {
     runId: crypto.randomUUID(),

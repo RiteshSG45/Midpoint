@@ -43,11 +43,7 @@ const STARTER_PROMPTS: {
 ];
 
 function formatModelLabel(model?: string): string {
-  if (!model) return "Gemini";
-  if (model === "gemini-3.1-flash-lite") return "Gemini 3.1 Flash-Lite";
-  if (model === "gemini-3.5-flash-lite") return "Gemini 3.5 Flash-Lite";
-  if (model === "gemini-4-hydrogen") return "Gemini 4 Hydrogen";
-  return model;
+  return model || "Midpoint AI";
 }
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
@@ -233,47 +229,34 @@ function RichMessage({ text }: { text: string }) {
   return <div className="ai-rich">{blocks}</div>;
 }
 
-const KEY_STORAGE = "midpoint.userGeminiKey";
-
 export function AiChat({
   problemStatement,
   problemTitle,
   analysisSummary,
   hintsUnlocked,
   workspace,
-  customKey,
-  onCustomKeyChange,
 }: {
   problemStatement?: string;
   problemTitle?: string;
   analysisSummary?: string;
   hintsUnlocked: number;
   workspace: ChatRequest["workspace"];
-  customKey: string;
-  onCustomKeyChange: (key: string) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [chatMode, setChatMode] = useState<ChatMode>("guide");
   const [streaming, setStreaming] = useState(false);
   const [err, setErr] = useState("");
-  const [showKeyPanel, setShowKeyPanel] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stickToBottom = useRef(true);
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(KEY_STORAGE);
-      if (saved && !customKey) onCustomKeyChange(saved);
-    } catch {
-      // sessionStorage unavailable
-    }
     return () => {
       abortRef.current?.abort();
     };
-  }, [customKey, onCustomKeyChange]);
+  }, []);
 
   useEffect(() => {
     const el = feedRef.current;
@@ -294,17 +277,6 @@ export function AiChat({
   function resizeTextarea(target: HTMLTextAreaElement) {
     target.style.height = "auto";
     target.style.height = Math.min(target.scrollHeight, 130) + "px";
-  }
-
-  function saveCustomKey(nextKey: string) {
-    const trimmed = nextKey.trim();
-    onCustomKeyChange(trimmed);
-    try {
-      if (trimmed) window.sessionStorage.setItem(KEY_STORAGE, trimmed);
-      else window.sessionStorage.removeItem(KEY_STORAGE);
-    } catch {
-      // sessionStorage unavailable
-    }
   }
 
   function clearChat() {
@@ -371,16 +343,9 @@ export function AiChat({
     abortRef.current = controller;
 
     try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (customKey.trim()) {
-        headers["x-gemini-api-key"] = customKey.trim();
-      }
-
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
           message: text,
@@ -395,7 +360,7 @@ export function AiChat({
       });
 
       if (!res.ok) {
-        let message = "Unable to reach Gemini AI right now.";
+        let message = "Unable to reach Midpoint AI right now.";
         try {
           const data = await res.json();
           if (data?.error) message = data.error;
@@ -534,15 +499,6 @@ export function AiChat({
         </div>
         <div className="ai-toolbar-meta">
           <span className="hints-only-pill">No Full Spoilers</span>
-          <button
-            type="button"
-            className={"ai-clear " + (customKey ? "ai-key-active" : "")}
-            onClick={() => setShowKeyPanel((v) => !v)}
-            aria-expanded={showKeyPanel}
-            title="Optional personal Gemini API key"
-          >
-            {customKey ? "Own key" : "Key"}
-          </button>
           {messages.length > 0 && (
             <button
               type="button"
@@ -555,33 +511,6 @@ export function AiChat({
           )}
         </div>
       </div>
-
-      {showKeyPanel && (
-        <div className="ai-keypanel">
-          <label htmlFor="custom-gemini-key">
-            Optional personal Gemini API key (uses synced server quota by default)
-          </label>
-          <div className="ai-keyrow">
-            <input
-              id="custom-gemini-key"
-              type="password"
-              autoComplete="off"
-              placeholder="Paste AIza... key for your own Google account quota"
-              value={customKey}
-              onChange={(e) => saveCustomKey(e.target.value)}
-            />
-            {customKey && (
-              <button
-                type="button"
-                className="ai-clear"
-                onClick={() => saveCustomKey("")}
-              >
-                Use default
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       <div
         className="feed ai-feed"
